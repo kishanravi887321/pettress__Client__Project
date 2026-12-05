@@ -28,7 +28,7 @@ function AgentsDashboardPage() {
 
     const nextAgents = [
       ...agents,
-      { id: crypto.randomUUID(), name: trimmedName, phone: phone.trim() },
+      { id: crypto.randomUUID(), name: trimmedName, phone: phone.trim(), records: [] },
     ]
 
     try {

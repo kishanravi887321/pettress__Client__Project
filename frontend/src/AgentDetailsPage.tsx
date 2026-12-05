@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -11,15 +11,14 @@ import {
 import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate } from './dates'
-import {
-  loadAgents,
-  saveAgents,
-  type Agent,
-  type AgentRecord,
-  type JourneyQuota,
-  type PaymentMethod,
-  type PaymentStatus,
+import type {
+  Agent,
+  AgentRecord,
+  JourneyQuota,
+  PaymentMethod,
+  PaymentStatus,
 } from './agents'
+import { listAgents, updateAgent } from './services/agents.api'
 
 type RecordForm = Omit<
   AgentRecord,
@@ -102,7 +101,9 @@ function getPaymentStatusLabel(status: PaymentStatus) {
 
 function AgentDetailsPage() {
   const { agentId } = useParams()
-  const [agents, setAgents] = useState<Agent[]>(loadAgents)
+  const [agents, setAgents] = useState<Agent[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
   const agent = agents.find((savedAgent) => savedAgent.id === agentId)
   const totalDues = agent?.records.reduce(
     (sum, record) => sum + record.remainingDues,
@@ -114,6 +115,30 @@ function AgentDetailsPage() {
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null)
   const [recordForm, setRecordForm] = useState<RecordForm>(createEmptyRecordForm)
   const [notice, setNotice] = useState('')
+  useEffect(() => {
+    let isMounted = true
+    listAgents()
+      .then((loadedAgents) => {
+        if (isMounted) {
+          setAgents(loadedAgents)
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setNotice(error instanceof Error ? error.message : 'Unable to load agents.')
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
   const filteredRecords = (agent?.records ?? []).filter(
     (record) => quotaFilter === 'all' || record.quota === quotaFilter,
   )
@@ -160,7 +185,7 @@ function AgentDetailsPage() {
     setRecordForm((currentForm) => ({ ...currentForm, [field]: value }))
   }
 
-  function handleRecordSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleRecordSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!agent) {
       return
@@ -216,21 +241,20 @@ function AgentDetailsPage() {
         )
       : [nextRecord, ...agent.records]
     const nextAgent = { ...agent, records: nextRecords }
-    const nextAgents = agents.map((savedAgent) =>
-      savedAgent.id === agent.id ? nextAgent : savedAgent,
-    )
-
+    setIsSaving(true)
     try {
-      saveAgents(nextAgents)
-    } catch {
-      setNotice(
-        'Unable to save this journey in your browser. Check your storage settings and try again.',
+      const savedAgent = await updateAgent(nextAgent)
+      setAgents((currentAgents) =>
+        currentAgents.map((currentAgent) =>
+          currentAgent.id === savedAgent.id ? savedAgent : currentAgent,
+        ),
       )
-      return
+      closeRecordForm()
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Unable to save this journey.')
+    } finally {
+      setIsSaving(false)
     }
-
-    setAgents(nextAgents)
-    closeRecordForm()
   }
 
   return (
@@ -244,7 +268,19 @@ function AgentDetailsPage() {
           Back to agents
         </Link>
 
-        {agent ? (
+        {isLoading ? (
+          <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-8 text-center shadow-sm">
+            <p className="text-sm text-[#232E32]/60">Loading agent...</p>
+          </section>
+        ) : !agent && notice ? (
+          <section
+            aria-live="polite"
+            role="alert"
+            className="rounded-[24px] border border-[#B26552]/20 bg-white p-8 text-center text-sm font-medium text-[#B26552] shadow-sm"
+          >
+            {notice}
+          </section>
+        ) : agent ? (
           <>
             {/* Profile Card */}
             <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6">
@@ -521,9 +557,14 @@ function AgentDetailsPage() {
                   <div className="mt-4 flex justify-end">
                     <button
                       type="submit"
+                      disabled={isSaving}
                       className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
                     >
-                      {editingRecordId ? 'Update record' : 'Save record'}
+                      {isSaving
+                        ? 'Saving...'
+                        : editingRecordId
+                          ? 'Update record'
+                          : 'Save record'}
                     </button>
                   </div>
                 </form>
@@ -694,7 +735,7 @@ function AgentDetailsPage() {
           <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-8 text-center shadow-sm">
             <h1 className="text-xl font-bold text-[#232E32]">Agent not found</h1>
             <p className="mt-1 text-sm text-[#232E32]/60">
-              This agent may have been removed from the browser’s saved data.
+              This agent may have been removed from your account.
             </p>
             <Link
               to="/agents"

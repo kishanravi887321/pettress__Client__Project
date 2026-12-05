@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowDownRight,
@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react'
 import AppShell from './components/AppShell'
+import type { Agent } from './agents'
+import { listAgents } from './services/agents.api'
 import {
   buildCombinedTransactions,
   formatCompactCurrency,
@@ -77,6 +79,8 @@ function FintechDashboardPage() {
   const [selectedTxn, setSelectedTxn] = useState<FintechTransaction | null>(null)
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false)
   const [dataRevision, setDataRevision] = useState(0)
+  const [agents, setAgents] = useState<Agent[]>([])
+  const [agentLoadError, setAgentLoadError] = useState('')
 
   // Quick Entry modal state
   const [entryCategory, setEntryCategory] = useState<SaleCategory>('software')
@@ -87,6 +91,27 @@ function FintechDashboardPage() {
   const [entryPaid, setEntryPaid] = useState('')
   const [entryNotice, setEntryNotice] = useState('')
 
+  useEffect(() => {
+    let isMounted = true
+    listAgents()
+      .then((loadedAgents) => {
+        if (isMounted) {
+          setAgents(loadedAgents)
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setAgentLoadError(
+            error instanceof Error ? error.message : 'Unable to load agent records.',
+          )
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
   function handleSearchChange(value: string) {
     setSearchQuery(value)
     setCurrentPage(1)
@@ -94,8 +119,8 @@ function FintechDashboardPage() {
 
   const allTransactions = useMemo(() => {
     void dataRevision
-    return buildCombinedTransactions()
-  }, [dataRevision])
+    return buildCombinedTransactions(agents)
+  }, [agents, dataRevision])
 
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -297,6 +322,16 @@ function FintechDashboardPage() {
               </button>
             </div>
           </div>
+
+          {agentLoadError && (
+            <p
+              aria-live="polite"
+              role="alert"
+              className="mt-3 rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]"
+            >
+              {agentLoadError}
+            </p>
+          )}
 
           {/* Interactive Filters Strip */}
           <div className="mt-5 flex flex-col gap-3 border-t border-[#232E32]/8 pt-4 md:flex-row md:items-center md:justify-between">

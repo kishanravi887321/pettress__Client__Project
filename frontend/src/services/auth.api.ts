@@ -97,6 +97,31 @@ export function refreshAccessToken(): Promise<string> {
   return refreshPromise
 }
 
+export async function authenticatedApiFetch(
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const request = async (token: string) => {
+    const headers = new Headers(init.headers)
+    headers.set('authorization', `Bearer ${token}`)
+
+    return fetch(`${apiBaseUrl}${path}`, {
+      ...init,
+      credentials: 'include',
+      headers,
+    })
+  }
+
+  let token = accessToken ?? await refreshAccessToken()
+  let response = await request(token)
+  if (response.status === 401) {
+    token = await refreshAccessToken()
+    response = await request(token)
+  }
+
+  return response
+}
+
 export async function logoutFromBackend(): Promise<void> {
   try {
     const response = await fetch(`${apiBaseUrl}/auth/logout`, {

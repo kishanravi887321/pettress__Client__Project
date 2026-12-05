@@ -1,8 +1,9 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Phone, Plus, Users, X } from 'lucide-react'
 import AppShell from './components/AppShell'
-import { loadAgents, saveAgents, type Agent } from './agents'
+import type { Agent } from './agents'
+import { createAgent, listAgents } from './services/agents.api'
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
@@ -11,12 +12,38 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 })
 
 function AgentsDashboardPage() {
-  const [agents, setAgents] = useState<Agent[]>(loadAgents)
+  const [agents, setAgents] = useState<Agent[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [notice, setNotice] = useState('')
   const [isAddFormOpen, setIsAddFormOpen] = useState(false)
+
+  useEffect(() => {
+    let isMounted = true
+    listAgents()
+      .then((loadedAgents) => {
+        if (isMounted) {
+          setAgents(loadedAgents)
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setNotice(error instanceof Error ? error.message : 'Unable to load agents.')
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   const filteredAgents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -40,7 +67,7 @@ function AgentsDashboardPage() {
     return { totalRecords, totalVolume, totalDues }
   }, [agents])
 
-  function handleAddAgent(event: FormEvent<HTMLFormElement>) {
+  async function handleAddAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const trimmedName = name.trim()
@@ -55,30 +82,19 @@ function AgentsDashboardPage() {
       return
     }
 
-    const nextAgents = [
-      ...agents,
-      {
-        id: crypto.randomUUID(),
-        name: trimmedName,
-        phone: phone.trim(),
-        records: [],
-      },
-    ]
-
+    setIsSaving(true)
     try {
-      saveAgents(nextAgents)
-    } catch {
-      setNotice(
-        'Unable to save this agent in your browser. Check your storage settings and try again.',
-      )
-      return
+      const newAgent = await createAgent(trimmedName, phone.trim())
+      setAgents((currentAgents) => [...currentAgents, newAgent])
+      setName('')
+      setPhone('')
+      setNotice('')
+      setIsAddFormOpen(false)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Unable to save this agent.')
+    } finally {
+      setIsSaving(false)
     }
-
-    setAgents(nextAgents)
-    setName('')
-    setPhone('')
-    setNotice('')
-    setIsAddFormOpen(false)
   }
 
   return (
@@ -205,10 +221,11 @@ function AgentsDashboardPage() {
               </div>
               <button
                 type="submit"
+                disabled={isSaving || isLoading}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#1B47DB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1539B5]"
               >
                 <Plus className="h-4 w-4" />
-                Save Agent
+                {isSaving ? 'Saving...' : 'Save Agent'}
               </button>
             </form>
             {notice && (
@@ -237,7 +254,19 @@ function AgentsDashboardPage() {
             </span>
           </div>
 
-          {filteredAgents.length > 0 ? (
+          {isLoading ? (
+            <p className="py-12 text-center text-sm text-[#232E32]/60">
+              Loading agents...
+            </p>
+          ) : notice && agents.length === 0 ? (
+            <p
+              aria-live="polite"
+              role="alert"
+              className="py-12 text-center text-sm font-medium text-[#B26552]"
+            >
+              {notice}
+            </p>
+          ) : filteredAgents.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[600px] border-collapse text-left">
                 <thead>
@@ -325,7 +354,7 @@ function AgentsDashboardPage() {
           )}
 
           <p className="mt-4 border-t border-[#232E32]/8 pt-3 text-xs text-[#232E32]/45">
-            Sample agents are demo data. New agents and journey records are saved in this browser.
+            Agent contacts and journey records are saved to your account.
           </p>
         </section>
       </div>

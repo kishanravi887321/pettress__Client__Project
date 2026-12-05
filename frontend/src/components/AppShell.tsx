@@ -20,8 +20,8 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { loadAgents } from '../agents'
 import { logoutFromBackend } from '../services/auth.api'
+import { listAgents } from '../services/agents.api'
 
 const userEmailKey = 'train-info-user-email'
 
@@ -80,6 +80,8 @@ function AppShell({
   const { pathname } = useLocation()
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [agentCount, setAgentCount] = useState<number | null>(null)
+  const [agentCountError, setAgentCountError] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [localSearch, setLocalSearch] = useState('')
   const [signOutError, setSignOutError] = useState('')
@@ -104,13 +106,6 @@ function AppShell({
     : email
   const initial = displayName.charAt(0).toUpperCase() || 'J'
 
-  let agentCount = 3
-  try {
-    agentCount = loadAgents().length
-  } catch {
-    agentCount = 3
-  }
-
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
@@ -120,6 +115,26 @@ function AppShell({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
+  useEffect(() => {
+    let isMounted = true
+    listAgents()
+      .then((agents) => {
+        if (isMounted) {
+          setAgentCount(agents.length)
+          setAgentCountError(false)
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setAgentCountError(true)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
   }, [])
 
   async function handleSignOut() {
@@ -218,8 +233,11 @@ function AppShell({
               {!collapsed && <span>Agents</span>}
             </span>
             {!collapsed && (
-              <span className="rounded-md bg-[#232E32] px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">
-                {agentCount}
+              <span
+                title={agentCountError ? 'Unable to load agent count' : undefined}
+                className="rounded-md bg-[#232E32] px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums"
+              >
+                {agentCountError ? '!' : agentCount ?? '...'}
               </span>
             )}
           </Link>

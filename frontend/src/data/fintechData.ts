@@ -1,4 +1,4 @@
-import { loadAgents } from '../agents'
+import type { Agent } from '../agents'
 import { loadExpenses } from '../expenses'
 import { loadSales } from '../sales'
 
@@ -408,32 +408,27 @@ export const baseDemoTransactions: FintechTransaction[] = [
   },
 ]
 
-export function buildCombinedTransactions(): FintechTransaction[] {
+export function buildCombinedTransactions(agents: Agent[]): FintechTransaction[] {
   const combined: FintechTransaction[] = []
 
-  try {
-    const agents = loadAgents()
-    for (const agent of agents) {
-      for (const rec of agent.records) {
-        combined.push({
-          id: `agent-rec-${rec.id}`,
-          reference: rec.pnr,
-          counterparty: agent.name,
-          subtitle: `${rec.quota} · ${rec.from} → ${rec.to}`,
-          category: 'rail',
-          type: 'inflow',
-          date: rec.journeyDate,
-          amount: rec.totalAmount,
-          paidAmount: rec.paymentReceived,
-          dues: rec.remainingDues,
-          method: rec.paymentMethod,
-          status: rec.paymentStatus,
-          source: 'agent',
-        })
-      }
+  for (const agent of agents) {
+    for (const rec of agent.records) {
+      combined.push({
+        id: `agent-rec-${rec.id}`,
+        reference: rec.pnr,
+        counterparty: agent.name,
+        subtitle: `${rec.quota} · ${rec.from} → ${rec.to}`,
+        category: 'rail',
+        type: 'inflow',
+        date: rec.journeyDate,
+        amount: rec.totalAmount,
+        paidAmount: rec.paymentReceived,
+        dues: rec.remainingDues,
+        method: rec.paymentMethod,
+        status: rec.paymentStatus,
+        source: 'agent',
+      })
     }
-  } catch {
-    // Ignore invalid browser state and fall back cleanly
   }
 
   try {

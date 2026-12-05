@@ -49,13 +49,13 @@ export type AppShellProps = {
 const notificationsList = [
   {
     id: 'notif-1',
-    title: 'Settlement cycle #408 cleared',
-    meta: '₹1,42,800 reconciled via UPI Instant · 12m ago',
+    title: 'PNR booking #408 confirmed',
+    meta: '₹1,42,800 paid via UPI Instant · 12m ago',
   },
   {
     id: 'notif-2',
-    title: '2 agent invoices approaching due date',
-    meta: 'Aarav Sharma & Meera Iyer · ₹24,150 pending',
+    title: '2 agent bookings have payments due',
+    meta: 'Aarav Sharma & Meera Iyer · ₹24,150 due',
   },
   {
     id: 'notif-3',
@@ -238,10 +238,10 @@ function AppShell({
 
         <div className="my-3 border-t border-[#232E32]/8" />
 
-        {/* Product Ledgers Section (GCP-style resource groups) */}
+        {/* Product Expenses and Sales */}
         {!collapsed && (
           <p className="mb-1.5 px-4 text-[10.5px] font-bold tracking-[0.12em] text-[#232E32]/45 uppercase">
-            Product Ledgers
+            Expenses & Sales
           </p>
         )}
         <div className="space-y-0.5 px-2.5">
@@ -301,7 +301,7 @@ function AppShell({
                           : 'text-[#232E32]/65 hover:bg-[#EBEBEC]/70 hover:text-[#232E32]'
                       }`}
                     >
-                      Sales Ledger
+                      Sales
                     </Link>
                     <Link
                       to={`/expenses/${key}`}

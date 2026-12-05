@@ -3,15 +3,18 @@ import { useNavigate } from 'react-router-dom'
 import './App.css'
 
 const currentYear = new Date().getFullYear()
+const userEmailKey = 'train-info-user-email'
 
 function LoginPage() {
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [notice, setNotice] = useState('')
+  const [email, setEmail] = useState('')
   const navigate = useNavigate()
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    navigate('/booking')
+    sessionStorage.setItem(userEmailKey, email.trim())
+    navigate('/dashboard')
   }
 
   return (
@@ -30,10 +33,10 @@ function LoginPage() {
           </div>
 
           <div className="welcome-copy">
-            <p className="eyebrow">YOUR JOURNEY, ORGANIZED</p>
-            <h2>Every journey starts with the right information.</h2>
+            <p className="eyebrow">YOUR AGENTS, ORGANIZED</p>
+            <h2>Keep your agent contacts close at hand.</h2>
             <p className="welcome-description">
-              Keep your train details together and your next trip moving smoothly.
+              Find agent contact details quickly and keep your directory up to date.
             </p>
           </div>
 
@@ -49,7 +52,7 @@ function LoginPage() {
             <div className="feature-list">
               <div className="feature-item">
                 <span className="feature-check" aria-hidden="true">✓</span>
-                <span>Train and journey details</span>
+                <span>Manage your agent directory</span>
               </div>
               <div className="feature-item">
                 <span className="feature-check" aria-hidden="true">✓</span>
@@ -57,7 +60,7 @@ function LoginPage() {
               </div>
               <div className="feature-item">
                 <span className="feature-check" aria-hidden="true">✓</span>
-                <span>A smoother way to plan ahead</span>
+                <span>Open agent profiles in one click</span>
               </div>
             </div>
             <div className="route-decoration" aria-hidden="true">
@@ -71,7 +74,7 @@ function LoginPage() {
 
           <div className="panel-caption">
             <span className="caption-line" />
-            <span>PLAN <i /> PREPARE <i /> GO</span>
+            <span>CONNECT <i /> ORGANIZE <i /> GO</span>
           </div>
         </aside>
 
@@ -105,9 +108,11 @@ function LoginPage() {
                   autoComplete="email"
                   id="email"
                   name="email"
+                  onChange={(event) => setEmail(event.target.value)}
                   placeholder="you@example.com"
                   required
                   type="email"
+                  value={email}
                 />
               </div>
 
@@ -179,7 +184,7 @@ function LoginPage() {
           </footer>
         </section>
       </section>
-      <p className="page-caption">A simpler way to manage every journey.</p>
+      <p className="page-caption">A simpler way to manage your agents.</p>
     </main>
   )
 }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import AgentHeader from './AgentHeader'
+import { ArrowLeft, ArrowRight, Pencil, Phone, Plus, X } from 'lucide-react'
+import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate } from './dates'
 import {
@@ -12,11 +13,16 @@ import {
   type PaymentMethod,
   type PaymentStatus,
 } from './agents'
-import './AgentsPage.css'
 
 type RecordForm = Omit<
   AgentRecord,
-  'id' | 'passengerCount' | 'farePrice' | 'totalAmount' | 'paymentReceived' | 'remainingDues' | 'profit'
+  | 'id'
+  | 'passengerCount'
+  | 'farePrice'
+  | 'totalAmount'
+  | 'paymentReceived'
+  | 'remainingDues'
+  | 'profit'
 > & {
   passengerCount: string
   farePrice: string
@@ -26,7 +32,13 @@ type RecordForm = Omit<
   profit: string
 }
 
-const paymentMethods: PaymentMethod[] = ['Cash', 'UPI', 'Bank transfer', 'Card', 'Other']
+const paymentMethods: PaymentMethod[] = [
+  'Cash',
+  'UPI',
+  'Bank transfer',
+  'Card',
+  'Other',
+]
 const journeyQuotas: JourneyQuota[] = [
   'Tatkal',
   'Premium Tatkal',
@@ -41,6 +53,7 @@ const financialFields = [
   { field: 'remainingDues', label: 'Remaining dues' },
   { field: 'profit', label: 'Profit' },
 ] as const
+
 const rupeeFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 2,
   style: 'currency',
@@ -124,7 +137,10 @@ function AgentDetailsPage() {
     setIsRecordFormOpen(true)
   }
 
-  function updateRecordForm<K extends keyof RecordForm>(field: K, value: RecordForm[K]) {
+  function updateRecordForm<K extends keyof RecordForm>(
+    field: K,
+    value: RecordForm[K],
+  ) {
     setRecordForm((currentForm) => ({ ...currentForm, [field]: value }))
   }
 
@@ -150,7 +166,11 @@ function AgentDetailsPage() {
       remainingDues: Number(recordForm.remainingDues),
       profit: Number(recordForm.profit),
     }
-    if (Object.values(financialAmounts).some((amount) => !Number.isFinite(amount) || amount < 0)) {
+    if (
+      Object.values(financialAmounts).some(
+        (amount) => !Number.isFinite(amount) || amount < 0,
+      )
+    ) {
       setNotice('Enter valid amounts that are zero or greater.')
       return
     }
@@ -175,7 +195,9 @@ function AgentDetailsPage() {
       paymentStatus: recordForm.paymentStatus,
     }
     const nextRecords = editingRecordId
-      ? agent.records.map((record) => record.id === editingRecordId ? nextRecord : record)
+      ? agent.records.map((record) =>
+          record.id === editingRecordId ? nextRecord : record,
+        )
       : [nextRecord, ...agent.records]
     const nextAgent = { ...agent, records: nextRecords }
     const nextAgents = agents.map((savedAgent) =>
@@ -185,7 +207,9 @@ function AgentDetailsPage() {
     try {
       saveAgents(nextAgents)
     } catch {
-      setNotice('Unable to save this journey in your browser. Check your storage settings and try again.')
+      setNotice(
+        'Unable to save this journey in your browser. Check your storage settings and try again.',
+      )
       return
     }
 
@@ -194,167 +218,257 @@ function AgentDetailsPage() {
   }
 
   return (
-    <main className="agents-page">
-      <AgentHeader />
-
-      <div className="agent-detail-content">
-        <Link className="agent-back-link" to="/dashboard">
-          <span aria-hidden="true">←</span> Back to agents
+    <AppShell>
+      <div className="space-y-4 lg:space-y-5">
+        <Link
+          to="/agents"
+          className="inline-flex items-center gap-2 rounded-full border border-[#232E32]/10 bg-white px-4 py-2 text-xs font-semibold text-[#232E32] shadow-sm transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to agents
         </Link>
 
         {agent ? (
           <>
-            <section aria-labelledby="agent-detail-name" className="agent-detail-card">
-              <p className="agents-eyebrow">AGENT PROFILE</p>
-              <div className="agent-profile-heading">
-                <span aria-hidden="true" className="agent-profile-avatar">
-                  {agent.name.charAt(0).toUpperCase()}
-                </span>
-                <div>
-                  <h1 id="agent-detail-name">{agent.name}</h1>
-                  <p>Agent contact details</p>
+            {/* Profile Card */}
+            <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-4">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1B47DB] to-[#6997E4] text-xl font-bold text-white shadow-md">
+                    {agent.name.charAt(0).toUpperCase()}
+                  </span>
+                  <div>
+                    <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/45 uppercase">
+                      Agent Profile
+                    </p>
+                    <h1 className="text-2xl font-bold tracking-tight text-[#232E32]">
+                      {agent.name}
+                    </h1>
+                    <p className="text-xs text-[#232E32]/60">{agent.phone}</p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="agent-detail-divider" />
-
-              <div className="agent-detail-field">
-                <span aria-hidden="true" className="agent-detail-icon">☎</span>
-                <div>
-                  <p>Phone number</p>
-                  <a href={`tel:${agent.phone.replace(/[^\d+]/g, '')}`}>{agent.phone}</a>
-                </div>
+                <a
+                  href={`tel:${agent.phone.replace(/[^\d+]/g, '')}`}
+                  className="inline-flex items-center gap-2 self-start rounded-full bg-[#1B47DB] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-6px_rgba(27,71,219,0.4)] transition-colors hover:bg-[#1539B5] sm:self-auto"
+                >
+                  <Phone className="h-4 w-4" />
+                  Call agent
+                </a>
               </div>
-              <a className="agent-call-button" href={`tel:${agent.phone.replace(/[^\d+]/g, '')}`}>
-                Call agent
-              </a>
             </section>
 
-            <section aria-labelledby="agent-records-title" className="agent-records-card">
-              <div className="agent-records-heading">
+            {/* Journey Records Card */}
+            <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="agents-eyebrow">JOURNEYS & PAYMENTS</p>
-                  <h2 id="agent-records-title">Journey records</h2>
+                  <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/45 uppercase">
+                    Journeys & Payments
+                  </p>
+                  <h2 className="text-lg font-bold text-[#232E32]">
+                    Journey records
+                  </h2>
                 </div>
-                <button className="record-add-button" onClick={openNewRecordForm} type="button">
-                  <span aria-hidden="true">＋</span>
+                <button
+                  type="button"
+                  onClick={openNewRecordForm}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#232E32] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B47DB]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
                   Add record
                 </button>
               </div>
 
               {isRecordFormOpen && (
-                <form className="record-form" onSubmit={handleRecordSubmit}>
-                  <div className="record-form-heading">
-                    <h3>{editingRecordId ? 'Update journey record' : 'Add journey record'}</h3>
-                    <button className="record-cancel-button" onClick={closeRecordForm} type="button">
+                <form
+                  onSubmit={handleRecordSubmit}
+                  className="mt-5 rounded-2xl border border-[#1B47DB]/18 bg-[#EBEBEC]/35 p-5"
+                >
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="text-base font-bold text-[#232E32]">
+                      {editingRecordId
+                        ? 'Update journey record'
+                        : 'Add journey record'}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={closeRecordForm}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-3 py-1 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC]"
+                    >
+                      <X className="h-3.5 w-3.5" />
                       Cancel
                     </button>
                   </div>
 
-                  <div className="record-form-grid">
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                     <DateField
                       id="recordJourneyDate"
                       label="Journey date (DD/MM/YY)"
                       onChange={(value) => updateRecordForm('journeyDate', value)}
                       value={recordForm.journeyDate}
                     />
-                    <div className="record-input-field">
-                      <label htmlFor="recordPnr">PNR</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="recordPnr"
+                      >
+                        PNR
+                      </label>
                       <input
                         autoComplete="off"
                         id="recordPnr"
                         maxLength={24}
-                        onChange={(event) => updateRecordForm('pnr', event.target.value)}
+                        onChange={(event) =>
+                          updateRecordForm('pnr', event.target.value)
+                        }
                         placeholder="Enter PNR"
                         required
                         value={recordForm.pnr}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="recordFrom">From</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="recordFrom"
+                      >
+                        From
+                      </label>
                       <input
                         id="recordFrom"
                         maxLength={100}
-                        onChange={(event) => updateRecordForm('from', event.target.value)}
+                        onChange={(event) =>
+                          updateRecordForm('from', event.target.value)
+                        }
                         placeholder="Departure station"
                         required
                         value={recordForm.from}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="recordTo">To</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="recordTo"
+                      >
+                        To
+                      </label>
                       <input
                         id="recordTo"
                         maxLength={100}
-                        onChange={(event) => updateRecordForm('to', event.target.value)}
+                        onChange={(event) =>
+                          updateRecordForm('to', event.target.value)
+                        }
                         placeholder="Destination station"
                         required
                         value={recordForm.to}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="recordPassengerCount">Number of passengers</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="recordPassengerCount"
+                      >
+                        Number of passengers
+                      </label>
                       <input
                         id="recordPassengerCount"
                         min="1"
-                        onChange={(event) => updateRecordForm('passengerCount', event.target.value)}
+                        onChange={(event) =>
+                          updateRecordForm('passengerCount', event.target.value)
+                        }
                         required
                         step="1"
                         type="number"
                         value={recordForm.passengerCount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="recordQuota">Quota</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="recordQuota"
+                      >
+                        Quota
+                      </label>
                       <select
                         id="recordQuota"
                         onChange={(event) => {
-                          const quota = journeyQuotas.find((value) => value === event.target.value)
+                          const quota = journeyQuotas.find(
+                            (value) => value === event.target.value,
+                          )
                           if (quota) {
                             updateRecordForm('quota', quota)
                           }
                         }}
                         required
                         value={recordForm.quota}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       >
                         {journeyQuotas.map((quota) => (
-                          <option key={quota} value={quota}>{quota}</option>
+                          <option key={quota} value={quota}>
+                            {quota}
+                          </option>
                         ))}
                       </select>
                     </div>
                     {financialFields.map(({ field, label }) => (
-                      <div className="record-input-field" key={field}>
-                        <label htmlFor={`record-${field}`}>{label} (₹)</label>
+                      <div className="flex flex-col gap-1.5" key={field}>
+                        <label
+                          className="text-xs font-semibold text-[#232E32]/75"
+                          htmlFor={`record-${field}`}
+                        >
+                          {label} (₹)
+                        </label>
                         <input
                           id={`record-${field}`}
                           min="0"
-                          onChange={(event) => updateRecordForm(field, event.target.value)}
+                          onChange={(event) =>
+                            updateRecordForm(field, event.target.value)
+                          }
                           required
                           step="0.01"
                           type="number"
                           value={recordForm[field]}
+                          className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                         />
                       </div>
                     ))}
-                    <div className="record-input-field">
-                      <label htmlFor="recordPaymentMethod">Payment method</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="recordPaymentMethod"
+                      >
+                        Payment method
+                      </label>
                       <select
                         id="recordPaymentMethod"
                         onChange={(event) => {
-                          const method = paymentMethods.find((value) => value === event.target.value)
+                          const method = paymentMethods.find(
+                            (value) => value === event.target.value,
+                          )
                           if (method) {
                             updateRecordForm('paymentMethod', method)
                           }
                         }}
                         value={recordForm.paymentMethod}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       >
                         {paymentMethods.map((method) => (
-                          <option key={method} value={method}>{method}</option>
+                          <option key={method} value={method}>
+                            {method}
+                          </option>
                         ))}
                       </select>
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="recordPaymentStatus">Payment status</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="recordPaymentStatus"
+                      >
+                        Payment status
+                      </label>
                       <select
                         id="recordPaymentStatus"
                         onChange={(event) => {
@@ -364,6 +478,7 @@ function AgentDetailsPage() {
                           }
                         }}
                         value={recordForm.paymentStatus}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       >
                         <option value="paid">Paid</option>
                         <option value="remaining">Remaining</option>
@@ -371,10 +486,23 @@ function AgentDetailsPage() {
                     </div>
                   </div>
 
-                  <p className="record-form-hint">Enter each amount manually; values are not calculated automatically.</p>
-                  {notice && <p aria-live="polite" className="record-form-notice" role="status">{notice}</p>}
-                  <div className="record-form-actions">
-                    <button className="record-save-button" type="submit">
+                  <p className="mt-3 text-xs text-[#232E32]/55">
+                    Enter each amount manually; values are not calculated automatically.
+                  </p>
+                  {notice && (
+                    <p
+                      aria-live="polite"
+                      role="status"
+                      className="mt-2 rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]"
+                    >
+                      {notice}
+                    </p>
+                  )}
+                  <div className="mt-4 flex justify-end">
+                    <button
+                      type="submit"
+                      className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
+                    >
                       {editingRecordId ? 'Update record' : 'Save record'}
                     </button>
                   </div>
@@ -382,42 +510,75 @@ function AgentDetailsPage() {
               )}
 
               {agent.records.length > 0 ? (
-                <div className="agent-record-list">
+                <div className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2">
                   {agent.records.map((record) => (
-                    <article className="agent-record-card" key={record.id}>
-                      <div className="agent-record-card-heading">
+                    <article
+                      key={record.id}
+                      className="rounded-2xl border border-[#232E32]/8 bg-[#EBEBEC]/30 p-4 transition-colors hover:bg-[#EBEBEC]/50"
+                    >
+                      <div className="flex items-start justify-between gap-3">
                         <div>
-                          <span className="record-card-label">PNR</span>
-                          <strong className="record-pnr">{record.pnr}</strong>
+                          <span className="text-[11px] font-bold tracking-wider text-[#232E32]/45 uppercase">
+                            PNR
+                          </span>
+                          <p className="text-base font-bold text-[#232E32]">
+                            {record.pnr}
+                          </p>
                         </div>
                         <button
-                          aria-label={`Edit PNR ${record.pnr}`}
-                          className="record-edit-button"
-                          onClick={() => editRecord(record)}
                           type="button"
+                          aria-label={`Edit PNR ${record.pnr}`}
+                          onClick={() => editRecord(record)}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-3 py-1 text-xs font-semibold text-[#232E32] hover:border-[#1B47DB] hover:text-[#1B47DB]"
                         >
+                          <Pencil className="h-3 w-3" />
                           Edit
                         </button>
                       </div>
-                      <div className="record-card-route">
+
+                      <div className="mt-2 flex items-center gap-2 text-sm font-semibold text-[#232E32]">
                         <span>{record.from}</span>
-                        <span aria-hidden="true"> → </span>
+                        <ArrowRight className="h-3.5 w-3.5 text-[#1B47DB]" />
                         <span>{record.to}</span>
                       </div>
-                      <div className="record-card-meta">
-                        <time dateTime={record.journeyDate}>{formatDate(record.journeyDate)}</time>
-                        <span>{record.passengerCount} {record.passengerCount === 1 ? 'passenger' : 'passengers'}</span>
-                        <span className="record-quota">{record.quota}</span>
-                        <span>{record.paymentMethod}</span>
-                        <span className={`record-payment-status ${record.paymentStatus}`}>
+
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+                        <time
+                          dateTime={record.journeyDate}
+                          className="rounded-full bg-white px-2.5 py-0.5 font-medium text-[#232E32]/70"
+                        >
+                          {formatDate(record.journeyDate)}
+                        </time>
+                        <span className="rounded-full bg-white px-2.5 py-0.5 font-medium text-[#232E32]/70">
+                          {record.passengerCount}{' '}
+                          {record.passengerCount === 1
+                            ? 'passenger'
+                            : 'passengers'}
+                        </span>
+                        <span className="rounded-full bg-[#C6C3D7]/40 px-2.5 py-0.5 font-semibold text-[#232E32]">
+                          {record.quota}
+                        </span>
+                        <span className="rounded-full bg-white px-2.5 py-0.5 font-medium text-[#232E32]/70">
+                          {record.paymentMethod}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                            record.paymentStatus === 'paid'
+                              ? 'bg-[#1B47DB]/12 text-[#1B47DB]'
+                              : 'bg-[#B26552]/14 text-[#B26552]'
+                          }`}
+                        >
                           {getPaymentStatusLabel(record.paymentStatus)}
                         </span>
                       </div>
-                      <dl className="record-financial-grid">
+
+                      <dl className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#232E32]/8 pt-3 text-xs sm:grid-cols-3">
                         {financialFields.map(({ field, label }) => (
                           <div key={field}>
-                            <dt>{label}</dt>
-                            <dd>{formatAmount(record[field])}</dd>
+                            <dt className="text-[#232E32]/55">{label}</dt>
+                            <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
+                              {formatAmount(record[field])}
+                            </dd>
                           </div>
                         ))}
                       </dl>
@@ -425,26 +586,37 @@ function AgentDetailsPage() {
                   ))}
                 </div>
               ) : (
-                <div className="agent-records-empty">
-                  <h3>No journey records yet</h3>
-                  <p>Add a PNR to keep this agent’s journey and payment details together.</p>
+                <div className="mt-6 rounded-2xl border border-dashed border-[#232E32]/15 py-10 text-center">
+                  <h3 className="text-sm font-bold text-[#232E32]">
+                    No journey records yet
+                  </h3>
+                  <p className="mt-1 text-xs text-[#232E32]/60">
+                    Add a PNR to keep this agent’s journey and payment details together.
+                  </p>
                 </div>
               )}
-              <p className="record-demo-note">
+
+              <p className="mt-4 text-xs text-[#232E32]/45">
                 Demo PNRs are sample data. Records are saved in this browser under this agent.
               </p>
             </section>
           </>
         ) : (
-          <section aria-labelledby="missing-agent-title" className="agent-detail-card agent-not-found">
-            <p className="agents-eyebrow">AGENT PROFILE</p>
-            <h1 id="missing-agent-title">Agent not found</h1>
-            <p>This agent may have been removed from the browser’s saved data.</p>
-            <Link className="agent-call-button" to="/dashboard">Return to agents</Link>
+          <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-8 text-center shadow-sm">
+            <h1 className="text-xl font-bold text-[#232E32]">Agent not found</h1>
+            <p className="mt-1 text-sm text-[#232E32]/60">
+              This agent may have been removed from the browser’s saved data.
+            </p>
+            <Link
+              to="/agents"
+              className="mt-4 inline-flex rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white"
+            >
+              Return to agents
+            </Link>
           </section>
         )}
       </div>
-    </main>
+    </AppShell>
   )
 }
 

@@ -167,7 +167,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
             <h1 id="expense-page-title">{categoryInfo.title}</h1>
             <p>{categoryInfo.description}</p>
           </div>
-          <div aria-label={`Total recorded ${currencyFormatter.format(total)}`} className="expense-total-card">
+          <div aria-label={`Total amount ${currencyFormatter.format(total)}`} className="expense-total-card">
             <span>Total amount</span>
             <strong>{currencyFormatter.format(total)}</strong>
           </div>

@@ -272,14 +272,14 @@ function FintechDashboardPage() {
               <div className="flex items-center gap-2">
                 <span className="inline-flex h-2 w-2 rounded-full bg-[#1B47DB]" />
                 <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/50 uppercase">
-                  Rail & Operations Overview
+                  Rail Booking & Operations
                 </p>
               </div>
               <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#232E32] sm:text-[28px]">
-                Business Overview
+                Train Booking Dashboard
               </h1>
               <p className="mt-1 text-sm text-[#232E32]/60">
-                Real-time gross volume, agent settlements, and unified ledger operations.
+                Track train bookings, agent journeys, product sales, and payment dues in one place.
               </p>
             </div>
 
@@ -363,7 +363,7 @@ function FintechDashboardPage() {
               </span>
               <a
                 href="#ledger-section"
-                aria-label="Jump to transaction ledger"
+                aria-label="Jump to booking and payment records"
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#232E32] transition-transform hover:scale-105"
               >
                 <ArrowUpRight className="h-4 w-4" />
@@ -374,7 +374,7 @@ function FintechDashboardPage() {
                 {formatCompactCurrency(kpiSummary.grossRevenue)}
               </p>
               <p className="mt-0.5 text-xs text-white/75 tabular-nums">
-                {formatCurrency(kpiSummary.grossRevenue)} total settled
+                {formatCurrency(kpiSummary.grossRevenue)} total booking value
               </p>
             </div>
             <div className="mt-4 flex items-center gap-2">
@@ -393,7 +393,7 @@ function FintechDashboardPage() {
               </span>
               <a
                 href="#ledger-section"
-                aria-label="View sales entries in the ledger"
+                aria-label="View sales records"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
               >
                 <ArrowUpRight className="h-4 w-4" />
@@ -420,7 +420,7 @@ function FintechDashboardPage() {
               </span>
               <a
                 href="#ledger-section"
-                aria-label="View expense entries in the ledger"
+                aria-label="View expense records"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#B26552] hover:text-[#B26552]"
               >
                 <ArrowUpRight className="h-4 w-4" />
@@ -436,7 +436,7 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
               <ArrowDownRight className="h-3.5 w-3.5 text-[#B26552]" />
-              Total ledger outflows
+              Recorded expense totals
             </div>
           </article>
 
@@ -447,7 +447,7 @@ function FintechDashboardPage() {
               </span>
               <a
                 href="#ledger-section"
-                aria-label="Inspect settled transactions"
+                aria-label="View paid transactions"
                 onClick={() => {
                   setStatusFilter('paid')
                   setCurrentPage(1)
@@ -497,7 +497,7 @@ function FintechDashboardPage() {
                 {formatCompactCurrency(kpiSummary.pendingDues)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                {kpiSummary.dueCount} open receivables in ledger
+                {kpiSummary.dueCount} records with payments due
               </p>
             </div>
             <div className="mt-4 flex items-center gap-2">
@@ -506,13 +506,13 @@ function FintechDashboardPage() {
                 Follow-up
               </span>
               <span className="text-xs text-[#232E32]/55">
-                Avg settlement 1.8 days
+                Average payment follow-up: 1.8 days
               </span>
             </div>
           </article>
         </section>
 
-        {/* Interactive Transaction Ledger Table */}
+        {/* Booking, Sales, and Payment Records */}
         <section
           id="ledger-section"
           className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6"
@@ -520,10 +520,10 @@ function FintechDashboardPage() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h2 className="text-lg font-bold tracking-tight text-[#232E32]">
-                Transaction & Settlement Ledger
+                Bookings, Sales & Payments
               </h2>
               <p className="text-xs text-[#232E32]/55">
-                Unified stream of Rail PNRs, Software, VPS, and IP invoices ({filteredTransactions.length} entries)
+                Rail PNRs, software, VPS, and IP sales or expense records ({filteredTransactions.length} entries)
               </p>
             </div>
 
@@ -854,7 +854,7 @@ function FintechDashboardPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold tracking-[0.14em] text-[#1B47DB] uppercase">
-                  New Ledger Entry
+                  New Sale Entry
                 </p>
                 <h3 className="mt-0.5 text-lg font-bold text-[#232E32]">
                   Record Quick Sale
@@ -988,7 +988,7 @@ function FintechDashboardPage() {
                   type="submit"
                   className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
                 >
-                  Save to Ledger
+                  Save Sale
                 </button>
               </div>
             </form>

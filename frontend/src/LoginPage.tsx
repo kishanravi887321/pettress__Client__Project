@@ -46,13 +46,13 @@ function LoginPage() {
 
             <div className="mt-10">
               <p className="text-[11px] font-bold tracking-[0.16em] text-[#94B5E3] uppercase">
-                Rail & Agent Intelligence
+                Rail Booking & Agent Management
               </p>
               <h2 className="mt-2 text-2xl font-bold leading-snug tracking-tight sm:text-[28px]">
-                Modern financial clarity for your rail & cloud desks.
+                Manage train bookings and agent records in one place.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-white/75">
-                Track revenue velocity, agent settlements, customer growth, and payment funnels in one unified workspace.
+                Track train journeys, PNRs, agent contacts, and payments due in one workspace.
               </p>
             </div>
           </div>
@@ -64,21 +64,21 @@ function LoginPage() {
             <ul className="mt-3 space-y-2.5 text-sm text-white/90">
               <li className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#94B5E3]" />
-                Real-time revenue & cashflow analytics
+                Train booking and payment tracking
               </li>
               <li className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#94B5E3]" />
-                Agent directory & PNR settlement ledger
+                Agent directory and journey PNR records
               </li>
               <li className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#94B5E3]" />
-                Software, VPS & IP billing pipelines
+                Software, VPS & IP expense and sales tracking
               </li>
             </ul>
           </div>
 
           <p className="mt-8 text-xs font-medium tracking-widest text-white/55 uppercase">
-            Connect · Reconcile · Grow
+            Search · Book · Manage
           </p>
         </aside>
 

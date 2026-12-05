@@ -221,7 +221,7 @@ export const paymentFunnelStages: FunnelStage[] = [
   },
   {
     id: 'authorized',
-    stage: 'Payment Authorized',
+    stage: 'Booking Payment Received',
     count: 1612,
     amount: 2145000,
     conversionRate: 87.6,
@@ -230,7 +230,7 @@ export const paymentFunnelStages: FunnelStage[] = [
   },
   {
     id: 'settled',
-    stage: 'Paid to Ledger',
+    stage: 'Booking Confirmed',
     count: 1468,
     amount: 1942000,
     conversionRate: 91.1,
@@ -239,7 +239,7 @@ export const paymentFunnelStages: FunnelStage[] = [
   },
   {
     id: 'reconciled',
-    stage: 'Fully Reconciled',
+    stage: 'Booking Completed',
     count: 1354,
     amount: 1842650,
     conversionRate: 92.2,
@@ -349,7 +349,7 @@ export const baseDemoTransactions: FintechTransaction[] = [
   {
     id: 'txn-9042',
     reference: 'EXP-SOFT-119',
-    counterparty: 'Razorpay Settlement Gateway',
+    counterparty: 'Razorpay Payment Gateway',
     subtitle: 'Monthly API & Webhook Metering Fee',
     category: 'software',
     type: 'outflow',

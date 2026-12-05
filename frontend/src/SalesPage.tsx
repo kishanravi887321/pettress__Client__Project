@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import AgentHeader from './AgentHeader'
+import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
 import './AgentsPage.css'
 import { loadSales, saveSales, type SaleCategory, type SaleEntry, type SaleStatus } from './sales'
@@ -242,17 +243,12 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         value={name}
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="saleDate">Date (DD/MM/YY)</label>
-                      <input
-                        id="saleDate"
-                        lang="en-IN"
-                        onChange={(event) => setDate(event.target.value)}
-                        required
-                        type="date"
-                        value={date}
-                      />
-                    </div>
+                    <DateField
+                      id="saleDate"
+                      label="Date (DD/MM/YY)"
+                      onChange={setDate}
+                      value={date}
+                    />
                     <div className="record-input-field">
                       <label htmlFor="saleEndDate">End date (DD/MM/YY, auto)</label>
                       <input id="saleEndDate" readOnly type="text" value={formatDate(endDate)} />
@@ -307,17 +303,12 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         value={series}
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="saleDate">Date (DD/MM/YY)</label>
-                      <input
-                        id="saleDate"
-                        lang="en-IN"
-                        onChange={(event) => setDate(event.target.value)}
-                        required
-                        type="date"
-                        value={date}
-                      />
-                    </div>
+                    <DateField
+                      id="saleDate"
+                      label="Date (DD/MM/YY)"
+                      onChange={setDate}
+                      value={date}
+                    />
                     <div className="record-input-field">
                       <label htmlFor="saleEndDate">End date (DD/MM/YY, auto)</label>
                       <input id="saleEndDate" readOnly type="text" value={formatDate(endDate)} />

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import AgentHeader from './AgentHeader'
+import DateField from './DateField'
 import { formatDate } from './dates'
 import {
   loadAgents,
@@ -251,17 +252,12 @@ function AgentDetailsPage() {
                   </div>
 
                   <div className="record-form-grid">
-                    <div className="record-input-field">
-                      <label htmlFor="recordJourneyDate">Journey date (DD/MM/YY)</label>
-                      <input
-                        id="recordJourneyDate"
-                        lang="en-IN"
-                        onChange={(event) => updateRecordForm('journeyDate', event.target.value)}
-                        required
-                        type="date"
-                        value={recordForm.journeyDate}
-                      />
-                    </div>
+                    <DateField
+                      id="recordJourneyDate"
+                      label="Journey date (DD/MM/YY)"
+                      onChange={(value) => updateRecordForm('journeyDate', value)}
+                      value={recordForm.journeyDate}
+                    />
                     <div className="record-input-field">
                       <label htmlFor="recordPnr">PNR</label>
                       <input

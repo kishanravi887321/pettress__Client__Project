@@ -794,6 +794,68 @@
   box-shadow: 0 0 0 3px rgba(54, 118, 172, 0.12);
 }
 
+.date-picker-control {
+  position: relative;
+  width: 100%;
+  height: 39px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 9px;
+  color: #263b51;
+  border: 1px solid #dce4ed;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 450;
+}
+
+.date-picker-control:focus-within {
+  border-color: #3676ac;
+  box-shadow: 0 0 0 3px rgba(54, 118, 172, 0.12);
+}
+
+.date-picker-value {
+  min-width: 0;
+  flex: 1;
+}
+
+.date-picker-button {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: #718196;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.date-picker-button:hover {
+  color: #245c89;
+  background: #f0f5f9;
+}
+
+.date-picker-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.date-picker-control .date-picker-native {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  width: 1px;
+  height: 1px;
+  min-width: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .record-form-notice {
   margin: 12px 0 0;
   color: #9a5a25;

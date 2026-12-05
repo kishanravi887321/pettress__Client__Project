@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import AgentHeader from './AgentHeader'
+import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
 import {
   loadExpenses,
@@ -204,17 +205,12 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                         value={name}
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="expenseDate">Expense date (DD/MM/YY)</label>
-                      <input
-                        id="expenseDate"
-                        lang="en-IN"
-                        onChange={(event) => setDate(event.target.value)}
-                        required
-                        type="date"
-                        value={date}
-                      />
-                    </div>
+                    <DateField
+                      id="expenseDate"
+                      label="Expense date (DD/MM/YY)"
+                      onChange={setDate}
+                      value={date}
+                    />
                     <div className="record-input-field">
                       <label htmlFor="expenseEndDate">End date (DD/MM/YY, auto)</label>
                       <input id="expenseEndDate" readOnly type="text" value={formatDate(endDate)} />
@@ -269,17 +265,12 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                         value={series}
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="expenseDate">Date (DD/MM/YY)</label>
-                      <input
-                        id="expenseDate"
-                        lang="en-IN"
-                        onChange={(event) => setDate(event.target.value)}
-                        required
-                        type="date"
-                        value={date}
-                      />
-                    </div>
+                    <DateField
+                      id="expenseDate"
+                      label="Date (DD/MM/YY)"
+                      onChange={setDate}
+                      value={date}
+                    />
                     <div className="record-input-field">
                       <label htmlFor="expenseEndDate">End date (DD/MM/YY, auto)</label>
                       <input id="expenseEndDate" readOnly type="text" value={formatDate(endDate)} />

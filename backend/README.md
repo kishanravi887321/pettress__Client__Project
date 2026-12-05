@@ -21,7 +21,8 @@ and closes it during graceful shutdown. `config/env.js` loads dotenv using the
 ESM import `dotenv/config` and validates configuration at startup. Set
 `CORS_ORIGIN` to a comma-separated list of allowed frontend origins. Set
 `TRUST_PROXY_HOPS` only when the service is behind a known number of trusted
-reverse proxies.
+reverse proxies. `GOOGLE_CLIENT_ID` must match the OAuth client configured in
+the frontend for Google sign-in.
 
 ## Commands
 
@@ -29,6 +30,7 @@ reverse proxies.
 - `npm start` starts the API for production.
 - `npm test` runs the API smoke tests.
 
-The versioned liveness endpoint is `GET /api/v1/health`. Rate limiting uses
-in-memory storage by default; configure a shared store before deploying multiple
-backend instances.
+The versioned liveness endpoint is `GET /api/v1/health`. Google sign-in uses
+`POST /api/v1/auth/google` to verify the credential and create or update a user.
+Rate limiting uses in-memory storage by default; configure a shared store
+before deploying multiple backend instances.

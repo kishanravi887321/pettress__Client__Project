@@ -1,29 +1,35 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  ArrowRight,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react'
+import { GoogleLogin, GoogleOAuthProvider, type CredentialResponse } from '@react-oauth/google'
+import { CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react'
+import { loginUpdateByGoogle } from './services/auth.api'
 
 const currentYear = new Date().getFullYear()
 const userEmailKey = 'train-info-user-email'
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
 
 function LoginPage() {
-  const [passwordVisible, setPasswordVisible] = useState(false)
   const [notice, setNotice] = useState('')
-  const [email, setEmail] = useState('')
+  const [isSigningIn, setIsSigningIn] = useState(false)
   const navigate = useNavigate()
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    sessionStorage.setItem(userEmailKey, email.trim())
-    navigate('/dashboard')
+  async function handleGoogleSuccess(response: CredentialResponse) {
+    if (!response.credential) {
+      setNotice('Google did not return a sign-in credential. Please try again.')
+      return
+    }
+
+    setIsSigningIn(true)
+    setNotice('')
+    try {
+      const user = await loginUpdateByGoogle(response.credential)
+      sessionStorage.setItem(userEmailKey, user.email)
+      navigate('/dashboard')
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Google sign-in failed.')
+    } finally {
+      setIsSigningIn(false)
+    }
   }
 
   return (
@@ -92,113 +98,48 @@ function LoginPage() {
               Sign in to your account
             </h1>
             <p className="mt-1.5 text-sm text-[#232E32]/60">
-              Enter your details to open the TrainInfo dashboard.
+              Continue securely with your Google account.
             </p>
 
-            <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
-              <div>
-                <label
-                  className="mb-1.5 block text-xs font-semibold text-[#232E32]/80"
-                  htmlFor="email"
-                >
-                  Email address
-                </label>
-                <div className="relative flex items-center">
-                  <Mail className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#232E32]/40" />
-                  <input
-                    autoComplete="email"
-                    id="email"
-                    name="email"
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="you@example.com"
-                    required
-                    type="email"
-                    value={email}
-                    className="h-11 w-full rounded-xl border border-[#232E32]/14 bg-[#EBEBEC]/30 pl-10 pr-4 text-sm text-[#232E32] placeholder-[#232E32]/40 focus:border-[#1B47DB] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1B47DB]/10"
-                  />
-                </div>
-              </div>
+            <div className="mt-7 space-y-4">
+              {googleClientId ? (
+                <GoogleOAuthProvider clientId={googleClientId}>
+                  <div className="flex min-h-11 justify-center">
+                    <GoogleLogin
+                      onError={() => setNotice('Google sign-in failed. Please try again.')}
+                      onSuccess={handleGoogleSuccess}
+                      size="large"
+                      text="signin_with"
+                      theme="outline"
+                      width="320"
+                    />
+                  </div>
+                </GoogleOAuthProvider>
+              ) : (
+                <p className="rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]">
+                  Google sign-in is not configured for this frontend.
+                </p>
+              )}
 
-              <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label
-                    className="text-xs font-semibold text-[#232E32]/80"
-                    htmlFor="password"
-                  >
-                    Password
-                  </label>
-                  <button
-                    className="text-xs font-semibold text-[#1B47DB] hover:underline"
-                    onClick={() =>
-                      setNotice(
-                        'Password reset is not set up yet. Contact your administrator.',
-                      )
-                    }
-                    type="button"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-                <div className="relative flex items-center">
-                  <Lock className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#232E32]/40" />
-                  <input
-                    autoComplete="current-password"
-                    id="password"
-                    name="password"
-                    placeholder="Enter your password"
-                    required
-                    type={passwordVisible ? 'text' : 'password'}
-                    className="h-11 w-full rounded-xl border border-[#232E32]/14 bg-[#EBEBEC]/30 pl-10 pr-12 text-sm text-[#232E32] placeholder-[#232E32]/40 focus:border-[#1B47DB] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1B47DB]/10"
-                  />
-                  <button
-                    aria-label={
-                      passwordVisible ? 'Hide password' : 'Show password'
-                    }
-                    aria-pressed={passwordVisible}
-                    onClick={() => setPasswordVisible((visible) => !visible)}
-                    type="button"
-                    className="absolute right-3 rounded-lg p-1 text-[#232E32]/50 hover:bg-[#EBEBEC] hover:text-[#232E32]"
-                  >
-                    {passwordVisible ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 text-xs font-medium text-[#232E32]/70">
-                <input
-                  name="remember"
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-[#232E32]/25 accent-[#1B47DB]"
-                />
-                Keep me signed in
-              </label>
-
-              <button
-                type="submit"
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1B47DB] text-sm font-semibold text-white shadow-[0_12px_26px_-8px_rgba(27,71,219,0.5)] transition-colors hover:bg-[#1539B5]"
-              >
-                Sign in
-                <ArrowRight className="h-4 w-4" />
-              </button>
-
+              {isSigningIn && (
+                <p aria-live="polite" className="text-center text-sm text-[#232E32]/60" role="status">
+                  Signing in...
+                </p>
+              )}
               {notice && (
                 <p
                   aria-live="polite"
-                  role="status"
+                  role="alert"
                   className="rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]"
                 >
                   {notice}
                 </p>
               )}
-            </form>
+            </div>
 
             <div className="mt-6 flex items-center gap-2 rounded-xl bg-[#EBEBEC]/55 px-3.5 py-2.5 text-xs text-[#232E32]/65">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#1B47DB]" />
-              <span>Access is managed by your organization.</span>
+              <span>Your Google account is verified before sign-in.</span>
             </div>
           </div>
 

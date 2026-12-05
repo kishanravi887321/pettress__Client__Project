@@ -1,30 +1,73 @@
 import { createServer } from 'node:http';
 import app from './app.js';
 import { env } from './config/env.js';
+import { connectToDatabase, disconnectFromDatabase } from './dbs/mongo.js';
 
 const server = createServer(app);
 const shutdownTimeoutMs = 10_000;
 let isShuttingDown = false;
+let startupPromise;
 
-server.listen(env.port, () => {
+async function start() {
+  await connectToDatabase();
+
+  if (isShuttingDown) {
+    return;
+  }
+
+  await new Promise((resolve, reject) => {
+    const onError = (error) => {
+      server.off('listening', onListening);
+      reject(error);
+    };
+    const onListening = () => {
+      server.off('error', onError);
+      resolve();
+    };
+
+    server.once('error', onError);
+    server.once('listening', onListening);
+    server.listen(env.port);
+  });
+
   console.info(JSON.stringify({
     level: 'info',
     message: 'Server listening.',
     port: env.port,
     environment: env.nodeEnv,
   }));
+}
+
+startupPromise = start().catch(async (error) => {
+  console.error(JSON.stringify({
+    level: 'error',
+    message: 'Server failed to start.',
+    errorType: error.name,
+  }));
+  process.exitCode = 1;
+
+  try {
+    await disconnectFromDatabase();
+  } catch (disconnectError) {
+    console.error(JSON.stringify({
+      level: 'error',
+      message: 'MongoDB disconnect after startup failure failed.',
+      errorType: disconnectError.name,
+    }));
+  }
 });
 
 server.on('error', (error) => {
   console.error(JSON.stringify({
     level: 'error',
-    message: 'Server failed to start.',
-    error: error.message,
+    message: 'Server failed.',
+    errorType: error.name,
   }));
   process.exitCode = 1;
+  void shutdown('server-error');
 });
 
-function shutdown(signal) {
+async function shutdown(signal) {
   if (isShuttingDown) {
     return;
   }
@@ -42,20 +85,35 @@ function shutdown(signal) {
   }, shutdownTimeoutMs);
   timeout.unref();
 
-  server.close((error) => {
-    clearTimeout(timeout);
-    if (error) {
-      console.error(JSON.stringify({
-        level: 'error',
-        message: 'Server shutdown failed.',
-        error: error.message,
-      }));
-      process.exitCode = 1;
-      return;
-    }
+  await startupPromise;
 
-    process.exitCode = 0;
-  });
+  try {
+    if (server.listening) {
+      await new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  } catch (error) {
+    console.error(JSON.stringify({
+      level: 'error',
+      message: 'Server shutdown failed.',
+      errorType: error.name,
+    }));
+    process.exitCode = 1;
+  }
+
+  try {
+    await disconnectFromDatabase();
+  } catch (error) {
+    console.error(JSON.stringify({
+      level: 'error',
+      message: 'MongoDB disconnect failed.',
+      errorType: error.name,
+    }));
+    process.exitCode = 1;
+  }
+
+  clearTimeout(timeout);
 }
 
 process.on('SIGINT', () => shutdown('SIGINT'));
@@ -64,9 +122,7 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('uncaughtException', (error) => {
   console.error(JSON.stringify({
     level: 'fatal',
-    message: error.message,
-    stack: error.stack,
+    errorType: error.name,
   }));
-  server.close(() => process.exit(1));
-  setTimeout(() => process.exit(1), shutdownTimeoutMs).unref();
+  void shutdown('uncaughtException').finally(() => process.exit(1));
 });

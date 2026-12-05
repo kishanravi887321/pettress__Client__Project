@@ -1,0 +1,129 @@
+TRAININFO DATABASE SCHEMA
+=========================
+
+Purpose
+-------
+This document describes MongoDB collections that match the data models in
+frontend/src/agents.ts, frontend/src/expenses.ts, frontend/src/sales.ts, and
+frontend/src/files.ts.
+
+Use MongoDB ObjectId values as document _id values. The API should expose each
+document _id as the frontend's string `id`. Embedded journey records keep their
+own string `id` values.
+
+
+1. agents collection
+--------------------
+Agent document:
+  _id: ObjectId
+  name: String, required
+  phone: String, required
+  records: JourneyRecord[], defaults to []
+
+JourneyRecord (embedded in Agent.records):
+  id: String, required
+  journeyDate: String, required, date-only format YYYY-MM-DD
+  pnr: String, required
+  from: String, required
+  to: String, required
+  passengerCount: Number, required, integer greater than 0
+  quota: String, required, one of:
+    - "Tatkal"
+    - "Premium Tatkal"
+    - "General (Opening)"
+    - "Counter"
+    - "VIP"
+  farePrice: Number, required, >= 0
+  totalAmount: Number, required, >= 0
+  paymentReceived: Number, required, >= 0
+  remainingDues: Number, required, >= 0
+  profit: Number, required, >= 0
+  paymentMethod: String, required, one of:
+    - "Cash"
+    - "UPI"
+    - "Bank transfer"
+    - "Card"
+    - "Other"
+  paymentStatus: String, required, one of:
+    - "paid"
+    - "remaining"
+
+
+2. expenses collection
+----------------------
+Expense documents are discriminated by `category`.
+
+Common fields:
+  _id: ObjectId
+  category: String, required, one of "software", "vps", "ip"
+  totalAmount: Number, required, > 0
+  paidAmount: Number, required, >= 0
+  date: String, required, date-only format YYYY-MM-DD
+
+Software expense (category = "software"):
+  name: String, required, non-empty
+  dues: Number, required, >= 0
+
+Infrastructure expense (category = "vps" or "ip"):
+  series: String, required, non-empty
+  status: String, required, one of "paid", "remaining"
+
+
+3. sales collection
+-------------------
+Sale documents are discriminated by `category`.
+
+Common fields:
+  _id: ObjectId
+  category: String, required, one of "software", "vps", "ip"
+  customerName: String, required
+  customerPhone: String, required
+  totalAmount: Number, required, > 0
+  paidAmount: Number, required, >= 0
+  date: String, required, date-only format YYYY-MM-DD
+
+Software sale (category = "software"):
+  name: String, required, non-empty
+  dues: Number, required, >= 0
+
+Infrastructure sale (category = "vps" or "ip"):
+  series: String, required, non-empty
+  status: String, required, one of "paid", "remaining"
+
+
+4. files collection
+-------------------
+The frontend ManagedFile metadata model:
+  _id: ObjectId
+  name: String, required
+  type: String, required
+  size: Number, required, bytes
+  uploadedAt: Date, required
+
+The frontend currently stores each file's binary `blob` in browser IndexedDB,
+not in MongoDB. Keep binary content in object storage or MongoDB GridFS and
+store its storage key/reference with the file metadata when file uploads move
+to the backend. Do not store a browser Blob directly as a MongoDB field.
+
+5. users collection
+-------------------
+User documents:
+  _id: ObjectId
+  email: String, required, unique, trimmed and lowercased
+  passwordHash: String, optional, scrypt hash only (never plaintext; null for
+    Google-only accounts; see backend/services/password.service.js)
+  createdAt: Date, defaults to the creation time and is immutable
+  profileUrl: String, optional, defaults to null
+
+
+Frontend-only data and derived values
+-------------------------------------
+- Agent, expense, and sale data currently persist in browser localStorage.
+- File metadata and binary content currently persist in browser IndexedDB.
+- Dashboard totals are derived from transaction data; they are not separate
+  frontend models or collections.
+- The frontend currently has no User model. Login stores an email in
+  sessionStorage; this does not define authentication persistence. The backend
+  `users` collection stores the fields described above.
+- Frontend IDs are strings. Convert MongoDB ObjectIds to strings at the API
+  boundary and preserve embedded JourneyRecord IDs.

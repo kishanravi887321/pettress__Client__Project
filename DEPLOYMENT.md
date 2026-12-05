@@ -33,15 +33,27 @@ Set these environment variables in the backend Vercel project:
 | `NODE_ENV` | `production` |
 | `CORS_ORIGIN` | The exact deployed frontend origin, e.g. `https://your-frontend.vercel.app` |
 | `TRUST_PROXY_HOPS` | `1` when Vercel is the single trusted proxy in front of the function |
+| `GOOGLE_CLIENT_ID` | The Google OAuth web client ID used by the frontend |
 
 `CORS_ORIGIN` accepts comma-separated exact origins. Add any preview or custom
 frontend origins that need to call the API. `PORT` is only used by the local
 HTTP server and does not need to be set on Vercel.
 
+Set these environment variables in the frontend Vercel project:
+
+| Variable | Production value |
+| --- | --- |
+| `VITE_GOOGLE_CLIENT_ID` | The same Google OAuth web client ID |
+| `VITE_API_BASE_URL` | The deployed backend URL ending in `/api/v1` |
+
+Add the frontend's local and deployed origins to the Google OAuth client's
+authorized JavaScript origins.
+
 ## Current application scope
 
-The frontend currently stores agents and journey records in browser
-`localStorage`; it does not call the backend yet. The backend currently exposes
-the health endpoint and has no database-backed agent or journey routes. Deploying
-both projects makes each app available on Vercel but does not connect them or
-provide cross-device persistence.
+The frontend stores agents and journey records in browser `localStorage`.
+Google sign-in calls `POST /api/v1/auth/google`, which verifies the Google
+credential and upserts the user's email and profile URL in MongoDB. The backend
+currently accepts any Google account with a verified email. It does not yet
+provide database-backed agent or journey routes, so those records remain local
+to the browser.

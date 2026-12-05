@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { Calendar } from 'lucide-react'
 import { formatDate } from './dates'
 
 type DateFieldProps = {
@@ -26,24 +27,25 @@ function DateField({ id, label, value, onChange }: DateFieldProps) {
   }
 
   return (
-    <div className="record-input-field">
-      <label htmlFor={id}>{label}</label>
-      <div className="date-picker-control">
-        <output className="date-picker-value" htmlFor={id}>{formatDate(value)}</output>
+    <div className="flex flex-col gap-1.5">
+      <label className="text-xs font-semibold text-[#232E32]/75" htmlFor={id}>
+        {label}
+      </label>
+      <div className="relative flex h-10 items-center justify-between rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus-within:border-[#1B47DB] focus-within:ring-2 focus-within:ring-[#1B47DB]/10">
+        <output className="font-medium tabular-nums" htmlFor={id}>
+          {formatDate(value)}
+        </output>
         <button
           aria-label={`Choose ${label.toLocaleLowerCase()}`}
-          className="date-picker-button"
+          className="rounded-lg p-1 text-[#232E32]/60 transition-colors hover:bg-[#EBEBEC] hover:text-[#1B47DB]"
           onClick={openDatePicker}
           type="button"
         >
-          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
-            <rect x="3" y="4.5" width="14" height="13" rx="2" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M6.5 2.75v3.5m7-3.5v3.5M3 8h14" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
-          </svg>
+          <Calendar className="h-4 w-4" />
         </button>
         <input
           aria-label={label}
-          className="date-picker-native"
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
           id={id}
           lang="en-IN"
           onChange={(event) => onChange(event.target.value)}

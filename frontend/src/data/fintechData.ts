@@ -494,3 +494,4 @@ export function buildCombinedTransactions(): FintechTransaction[] {
     b.date.localeCompare(a.date),
   )
 }
+

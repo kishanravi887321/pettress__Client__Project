@@ -1,12 +1,21 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import AgentHeader from './AgentHeader'
+import { Phone, Plus, Receipt, X } from 'lucide-react'
+import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
-import './AgentsPage.css'
-import { loadSales, saveSales, type SaleCategory, type SaleEntry, type SaleStatus } from './sales'
+import {
+  loadSales,
+  saveSales,
+  type SaleCategory,
+  type SaleEntry,
+  type SaleStatus,
+} from './sales'
 
-const salesCategories: Record<SaleCategory, { title: string; description: string }> = {
+const salesCategories: Record<
+  SaleCategory,
+  { title: string; description: string }
+> = {
   software: {
     title: 'Software sales',
     description: 'Track software sales, customer payments, and dues.',
@@ -51,6 +60,7 @@ function SalesPage() {
 
 function SaleCategoryPage({ category }: { category: SaleCategory }) {
   const [sales, setSales] = useState<SaleEntry[]>(loadSales)
+  const [searchQuery, setSearchQuery] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
@@ -67,8 +77,17 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
   const endDate = getDateAfter30Days(date)
   const categorySales = sales
     .filter((sale) => sale.category === category)
+    .filter((sale) => {
+      const q = searchQuery.trim().toLowerCase()
+      if (!q) return true
+      const itemLabel = sale.category === 'software' ? sale.name : sale.series
+      return `${sale.customerName} ${sale.customerPhone} ${itemLabel}`
+        .toLowerCase()
+        .includes(q)
+    })
     .sort((left, right) => right.date.localeCompare(left.date))
   const total = categorySales.reduce((sum, sale) => sum + sale.totalAmount, 0)
+  const totalPaid = categorySales.reduce((sum, sale) => sum + sale.paidAmount, 0)
 
   function closeForm() {
     setIsFormOpen(false)
@@ -158,7 +177,9 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
     try {
       saveSales(nextSales)
     } catch {
-      setNotice('Unable to save this sale in your browser. Check your storage settings and try again.')
+      setNotice(
+        'Unable to save this sale in your browser. Check your storage settings and try again.',
+      )
       return
     }
 
@@ -167,47 +188,84 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
   }
 
   return (
-    <main className="agents-page">
-      <AgentHeader />
-
-      <div className="agents-content">
-        <section aria-labelledby="sales-page-title" className="agents-welcome expense-welcome">
-          <div>
-            <p className="agents-eyebrow">SALES TRACKING</p>
-            <h1 id="sales-page-title">{categoryInfo.title}</h1>
-            <p>{categoryInfo.description}</p>
+    <AppShell
+      onSearchChange={setSearchQuery}
+      searchPlaceholder={`Search ${categoryInfo.title.toLowerCase()}...`}
+      searchQuery={searchQuery}
+    >
+      <div className="space-y-4 lg:space-y-5">
+        {/* Header + Total Hero */}
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6 lg:col-span-8">
+            <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/45 uppercase">
+              Sales Tracking
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#232E32] sm:text-[28px]">
+              {categoryInfo.title}
+            </h1>
+            <p className="mt-1 text-sm text-[#232E32]/60">
+              {categoryInfo.description}
+            </p>
           </div>
-          <div aria-label={`Total sales ${currencyFormatter.format(total)}`} className="expense-total-card">
-            <span>Total sales</span>
-            <strong>{currencyFormatter.format(total)}</strong>
+
+          <div className="bg-hero-mesh flex flex-col justify-between rounded-[24px] p-5 text-white shadow-[0_18px_36px_-14px_rgba(27,71,219,0.45)] sm:p-6 lg:col-span-4">
+            <span className="text-xs font-semibold text-white/80 uppercase tracking-wider">
+              Total Sales Volume
+            </span>
+            <strong className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl">
+              {currencyFormatter.format(total)}
+            </strong>
+            <span className="mt-2 text-xs text-white/75 tabular-nums">
+              Collected: {currencyFormatter.format(totalPaid)}
+            </span>
           </div>
         </section>
 
-        <section aria-labelledby="sales-list-title" className="expense-panel">
-          <div className="expense-panel-heading">
+        {/* Sales List & Form */}
+        <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="agents-eyebrow">SALES HISTORY</p>
-              <h2 id="sales-list-title">All sales</h2>
+              <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/45 uppercase">
+                Sales History
+              </p>
+              <h2 className="text-lg font-bold text-[#232E32]">All sales</h2>
             </div>
             <button
               aria-expanded={isFormOpen}
-              className="record-add-button"
               onClick={() => {
                 setIsFormOpen((isOpen) => !isOpen)
                 setNotice('')
               }}
               type="button"
+              className="inline-flex items-center gap-2 rounded-full bg-[#1B47DB] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1539B5]"
             >
-              <span aria-hidden="true">{isFormOpen ? '×' : '＋'}</span>
-              {isFormOpen ? 'Close form' : 'Add sale'}
+              {isFormOpen ? (
+                <>
+                  <X className="h-3.5 w-3.5" />
+                  Close form
+                </>
+              ) : (
+                <>
+                  <Plus className="h-3.5 w-3.5" />
+                  Add sale
+                </>
+              )}
             </button>
           </div>
 
           {isFormOpen && (
-            <form className="expense-form" onSubmit={handleSubmit}>
-              <div className="expense-form-grid">
-                <div className="record-input-field">
-                  <label htmlFor="saleCustomerName">Customer name</label>
+            <form
+              onSubmit={handleSubmit}
+              className="mt-5 rounded-2xl border border-[#1B47DB]/18 bg-[#EBEBEC]/35 p-5"
+            >
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    className="text-xs font-semibold text-[#232E32]/75"
+                    htmlFor="saleCustomerName"
+                  >
+                    Customer name
+                  </label>
                   <input
                     autoComplete="name"
                     id="saleCustomerName"
@@ -215,10 +273,16 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                     onChange={(event) => setCustomerName(event.target.value)}
                     required
                     value={customerName}
+                    className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                   />
                 </div>
-                <div className="record-input-field">
-                  <label htmlFor="saleCustomerPhone">Customer number</label>
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    className="text-xs font-semibold text-[#232E32]/75"
+                    htmlFor="saleCustomerPhone"
+                  >
+                    Customer number
+                  </label>
                   <input
                     autoComplete="tel"
                     id="saleCustomerPhone"
@@ -228,12 +292,18 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                     required
                     type="tel"
                     value={customerPhone}
+                    className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                   />
                 </div>
                 {category === 'software' ? (
                   <>
-                    <div className="record-input-field">
-                      <label htmlFor="saleSoftwareName">Name</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleSoftwareName"
+                      >
+                        Name
+                      </label>
                       <input
                         id="saleSoftwareName"
                         maxLength={140}
@@ -241,6 +311,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         placeholder="Software or subscription name"
                         required
                         value={name}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
                     <DateField
@@ -249,12 +320,28 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       onChange={setDate}
                       value={date}
                     />
-                    <div className="record-input-field">
-                      <label htmlFor="saleEndDate">End date (DD/MM/YY, auto)</label>
-                      <input id="saleEndDate" readOnly type="text" value={formatDate(endDate)} />
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleEndDate"
+                      >
+                        End date (DD/MM/YY, auto)
+                      </label>
+                      <input
+                        id="saleEndDate"
+                        readOnly
+                        type="text"
+                        value={formatDate(endDate)}
+                        className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
+                      />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="saleTotalAmount">Total amount (₹)</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleTotalAmount"
+                      >
+                        Total amount (₹)
+                      </label>
                       <input
                         id="saleTotalAmount"
                         min="0.01"
@@ -263,10 +350,16 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         step="0.01"
                         type="number"
                         value={totalAmount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="salePaidAmount">Paid amount (₹)</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="salePaidAmount"
+                      >
+                        Paid amount (₹)
+                      </label>
                       <input
                         id="salePaidAmount"
                         min="0"
@@ -275,10 +368,16 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         step="0.01"
                         type="number"
                         value={paidAmount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="saleDues">Dues (₹)</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleDues"
+                      >
+                        Dues (₹)
+                      </label>
                       <input
                         id="saleDues"
                         min="0"
@@ -287,13 +386,19 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         step="0.01"
                         type="number"
                         value={dues}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="record-input-field">
-                      <label htmlFor="saleSeries">Series</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleSeries"
+                      >
+                        Series
+                      </label>
                       <input
                         id="saleSeries"
                         maxLength={140}
@@ -301,6 +406,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         placeholder="Series or service name"
                         required
                         value={series}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
                     <DateField
@@ -309,12 +415,28 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       onChange={setDate}
                       value={date}
                     />
-                    <div className="record-input-field">
-                      <label htmlFor="saleEndDate">End date (DD/MM/YY, auto)</label>
-                      <input id="saleEndDate" readOnly type="text" value={formatDate(endDate)} />
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleEndDate"
+                      >
+                        End date (DD/MM/YY, auto)
+                      </label>
+                      <input
+                        id="saleEndDate"
+                        readOnly
+                        type="text"
+                        value={formatDate(endDate)}
+                        className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
+                      />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="saleTotalAmount">Total amount (₹)</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleTotalAmount"
+                      >
+                        Total amount (₹)
+                      </label>
                       <input
                         id="saleTotalAmount"
                         min="0.01"
@@ -323,10 +445,16 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         step="0.01"
                         type="number"
                         value={totalAmount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="salePaidAmount">Paid amount (₹)</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="salePaidAmount"
+                      >
+                        Paid amount (₹)
+                      </label>
                       <input
                         id="salePaidAmount"
                         min="0"
@@ -335,19 +463,29 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         step="0.01"
                         type="number"
                         value={paidAmount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="saleStatus">Status</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleStatus"
+                      >
+                        Status
+                      </label>
                       <select
                         id="saleStatus"
                         onChange={(event) => {
                           const nextStatus = event.target.value
-                          if (nextStatus === 'paid' || nextStatus === 'remaining') {
+                          if (
+                            nextStatus === 'paid' ||
+                            nextStatus === 'remaining'
+                          ) {
                             setStatus(nextStatus)
                           }
                         }}
                         value={status}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       >
                         <option value="paid">Paid</option>
                         <option value="remaining">Remaining</option>
@@ -356,57 +494,105 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                   </>
                 )}
               </div>
-              <p className="expense-form-hint">
-                Customer details are required. {category === 'software'
+
+              <p className="mt-3 text-xs text-[#232E32]/55">
+                Customer details are required.{' '}
+                {category === 'software'
                   ? 'Amounts and dues are entered manually.'
                   : 'Amounts and status are entered manually.'}
               </p>
-              {notice && <p aria-live="polite" className="record-form-notice" role="status">{notice}</p>}
-              <div className="expense-form-actions">
-                <button className="record-cancel-button" onClick={closeForm} type="button">Cancel</button>
-                <button className="record-save-button" type="submit">Save sale</button>
+              {notice && (
+                <p
+                  aria-live="polite"
+                  role="status"
+                  className="mt-2 rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]"
+                >
+                  {notice}
+                </p>
+              )}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeForm}
+                  className="rounded-full border border-[#232E32]/15 bg-white px-4 py-2 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
+                >
+                  Save sale
+                </button>
               </div>
             </form>
           )}
 
           {categorySales.length > 0 ? (
-            <ul aria-label={`${categoryInfo.title} entries`} className="expense-entry-list">
+            <ul className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {categorySales.map((sale) => {
                 const saleEndDate = getDateAfter30Days(sale.date)
                 return (
-                  <li className="expense-entry" key={sale.id}>
-                    <div className="expense-entry-heading">
-                      <div className="sale-customer-info">
-                        <strong>{sale.customerName}</strong>
-                        <a href={`tel:${sale.customerPhone.replace(/[^\d+]/g, '')}`}>{sale.customerPhone}</a>
+                  <li
+                    key={sale.id}
+                    className="rounded-2xl border border-[#232E32]/8 bg-[#EBEBEC]/30 p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-[#232E32]">
+                          {sale.customerName}
+                        </p>
+                        <a
+                          href={`tel:${sale.customerPhone.replace(/[^\d+]/g, '')}`}
+                          className="inline-flex items-center gap-1 text-xs text-[#232E32]/65 hover:text-[#1B47DB]"
+                        >
+                          <Phone className="h-3 w-3" />
+                          {sale.customerPhone}
+                        </a>
                       </div>
-                      <div className="sale-item-info">
-                        <strong>{sale.category === 'software' ? sale.name : sale.series}</strong>
-                        <div className="expense-entry-date-range">
-                          <time dateTime={sale.date}>Start: {formatDate(sale.date)}</time>
-                          <time dateTime={saleEndDate}>End: {formatDate(saleEndDate)}</time>
-                        </div>
+                      <div className="text-right">
+                        <p className="text-xs font-bold text-[#1B47DB]">
+                          {sale.category === 'software'
+                            ? sale.name
+                            : sale.series}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#232E32]/55">
+                          {formatDate(sale.date)} → {formatDate(saleEndDate)}
+                        </p>
                       </div>
                     </div>
-                    <dl className="expense-entry-values">
+
+                    <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-[#232E32]/8 pt-3 text-xs">
                       <div>
-                        <dt>Total amount</dt>
-                        <dd>{currencyFormatter.format(sale.totalAmount)}</dd>
+                        <dt className="text-[#232E32]/55">Total</dt>
+                        <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
+                          {currencyFormatter.format(sale.totalAmount)}
+                        </dd>
                       </div>
                       <div>
-                        <dt>Paid amount</dt>
-                        <dd>{currencyFormatter.format(sale.paidAmount)}</dd>
+                        <dt className="text-[#232E32]/55">Paid</dt>
+                        <dd className="mt-0.5 font-bold text-[#1B47DB] tabular-nums">
+                          {currencyFormatter.format(sale.paidAmount)}
+                        </dd>
                       </div>
                       {sale.category === 'software' ? (
                         <div>
-                          <dt>Dues</dt>
-                          <dd>{currencyFormatter.format(sale.dues)}</dd>
+                          <dt className="text-[#232E32]/55">Dues</dt>
+                          <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
+                            {currencyFormatter.format(sale.dues)}
+                          </dd>
                         </div>
                       ) : (
                         <div>
-                          <dt>Status</dt>
-                          <dd>
-                            <span className={`expense-status ${sale.status}`}>
+                          <dt className="text-[#232E32]/55">Status</dt>
+                          <dd className="mt-0.5">
+                            <span
+                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                sale.status === 'paid'
+                                  ? 'bg-[#1B47DB]/12 text-[#1B47DB]'
+                                  : 'bg-[#B26552]/14 text-[#B26552]'
+                              }`}
+                            >
                               {sale.status === 'paid' ? 'Paid' : 'Remaining'}
                             </span>
                           </dd>
@@ -418,15 +604,22 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
               })}
             </ul>
           ) : (
-            <div className="agent-records-empty">
-              <h3>No {categoryInfo.title.toLocaleLowerCase()} recorded</h3>
-              <p>Add your first sale to start tracking this category.</p>
+            <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#232E32]/15 py-12 text-center">
+              <Receipt className="h-7 w-7 text-[#232E32]/35" />
+              <h3 className="mt-2.5 text-sm font-bold text-[#232E32]">
+                No {categoryInfo.title.toLocaleLowerCase()} recorded
+              </h3>
+              <p className="mt-1 text-xs text-[#232E32]/55">
+                Add your first sale to start tracking this category.
+              </p>
             </div>
           )}
-          <p className="expense-storage-note">Sales are saved in this browser.</p>
+          <p className="mt-4 text-xs text-[#232E32]/45">
+            Sales are saved in this browser and automatically reflected in the FinOps Overview ledger.
+          </p>
         </section>
       </div>
-    </main>
+    </AppShell>
   )
 }
 

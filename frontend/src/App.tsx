@@ -2,7 +2,9 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import AgentDetailsPage from './AgentDetailsPage'
 import AgentsDashboardPage from './AgentsDashboardPage'
 import ExpensesPage from './ExpensesPage'
+import FilesPage from './FilesPage'
 import LoginPage from './LoginPage'
+import SalesPage from './SalesPage'
 
 function App() {
   return (
@@ -12,6 +14,8 @@ function App() {
       <Route element={<AgentsDashboardPage />} path="/dashboard" />
       <Route element={<AgentDetailsPage />} path="/agents/:agentId" />
       <Route element={<ExpensesPage />} path="/expenses/:category" />
+      <Route element={<SalesPage />} path="/sales/:category" />
+      <Route element={<FilesPage />} path="/files" />
       <Route element={<Navigate replace to="/" />} path="*" />
     </Routes>
   )

@@ -73,6 +73,47 @@ function AgentHeader() {
           </svg>
           IP expenses
         </Link>
+        <Link
+          aria-current={pathname === '/sales/software' ? 'page' : undefined}
+          className={`agents-nav-link${pathname === '/sales/software' ? ' active' : ''}`}
+          to="/sales/software"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <path d="M4.25 6.5h15.5v13h-15.5zM4.25 10h15.5M8 14h3m-3 3h7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+          </svg>
+          Software sales
+        </Link>
+        <Link
+          aria-current={pathname === '/sales/vps' ? 'page' : undefined}
+          className={`agents-nav-link${pathname === '/sales/vps' ? ' active' : ''}`}
+          to="/sales/vps"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <path d="M4.25 6.5h15.5v13h-15.5zM4.25 10h15.5M8 14h3m-3 3h7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+          </svg>
+          VPS sales
+        </Link>
+        <Link
+          aria-current={pathname === '/sales/ip' ? 'page' : undefined}
+          className={`agents-nav-link${pathname === '/sales/ip' ? ' active' : ''}`}
+          to="/sales/ip"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <path d="M4.25 6.5h15.5v13h-15.5zM4.25 10h15.5M8 14h3m-3 3h7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+          </svg>
+          IP sales
+        </Link>
+        <Link
+          aria-current={pathname === '/files' ? 'page' : undefined}
+          className={`agents-nav-link${pathname === '/files' ? ' active' : ''}`}
+          to="/files"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <path d="M6 3.75h8.5l3.75 3.75v12.75H6z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.5" />
+            <path d="M14 3.75V8h4.25M9 12h6M9 15.5h6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+          </svg>
+          Files
+        </Link>
       </nav>
 
       <div className="agents-sidebar-bottom">

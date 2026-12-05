@@ -883,9 +883,19 @@
   font-size: 11px;
 }
 
-.record-card-meta > span:not(.record-payment-status) {
+.record-card-meta > span:not(.record-payment-status):not(.record-quota) {
   padding-right: 8px;
   border-right: 1px solid #e1e7ee;
+}
+
+.record-quota {
+  padding: 4px 8px;
+  color: #28648f;
+  border-radius: 10px;
+  background: #eaf3fa;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .record-payment-status {

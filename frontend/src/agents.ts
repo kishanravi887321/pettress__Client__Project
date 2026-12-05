@@ -1,5 +1,6 @@
 export type PaymentMethod = 'Cash' | 'UPI' | 'Bank transfer' | 'Card' | 'Other'
 export type PaymentStatus = 'paid' | 'remaining'
+export type JourneyQuota = 'Tatkal' | 'Premium Tatkal' | 'General (Opening)' | 'Counter' | 'VIP'
 
 export type AgentRecord = {
   id: string
@@ -8,6 +9,7 @@ export type AgentRecord = {
   from: string
   to: string
   passengerCount: number
+  quota: JourneyQuota
   farePrice: number
   totalAmount: number
   paymentReceived: number
@@ -38,6 +40,7 @@ const demoAgents: Agent[] = [
       from: 'Mumbai Central',
       to: 'Ahmedabad Junction',
       passengerCount: 2,
+      quota: 'Tatkal',
       farePrice: 1800,
       totalAmount: 2200,
       paymentReceived: 1000,
@@ -58,6 +61,7 @@ const demoAgents: Agent[] = [
       from: 'Bengaluru City',
       to: 'Chennai Central',
       passengerCount: 1,
+      quota: 'General (Opening)',
       farePrice: 780,
       totalAmount: 950,
       paymentReceived: 950,
@@ -74,10 +78,12 @@ type AgentContact = Pick<Agent, 'id' | 'name' | 'phone'>
 
 type LegacyAgentRecord = Omit<
   AgentRecord,
-  'farePrice' | 'totalAmount' | 'paymentReceived' | 'remainingDues' | 'profit' | 'paymentStatus'
+  'quota' | 'farePrice' | 'totalAmount' | 'paymentReceived' | 'remainingDues' | 'profit' | 'paymentStatus'
 > & {
   paymentStatus: 'advance' | 'remaining'
 }
+
+type AgentRecordWithoutQuota = Omit<AgentRecord, 'quota'>
 
 const financialFields = ['farePrice', 'totalAmount', 'paymentReceived', 'remainingDues', 'profit'] as const
 
@@ -94,7 +100,7 @@ function isAgentContact(value: unknown): value is AgentContact {
     && typeof value.phone === 'string'
 }
 
-function isAgentRecord(value: unknown): value is AgentRecord {
+function isAgentRecordDetails(value: unknown): value is AgentRecordWithoutQuota {
   if (typeof value !== 'object' || value === null) {
     return false
   }
@@ -139,8 +145,27 @@ function isAgentRecord(value: unknown): value is AgentRecord {
     && ['paid', 'remaining'].includes(String(value.paymentStatus))
 }
 
+function isJourneyQuota(value: unknown): value is JourneyQuota {
+  return value === 'Tatkal'
+    || value === 'Premium Tatkal'
+    || value === 'General (Opening)'
+    || value === 'Counter'
+    || value === 'VIP'
+}
+
+function isAgentRecord(value: unknown): value is AgentRecord {
+  return isAgentRecordDetails(value)
+    && 'quota' in value
+    && isJourneyQuota(value.quota)
+}
+
 function isLegacyAgentRecord(value: unknown): value is LegacyAgentRecord {
-  if (typeof value !== 'object' || value === null || financialFields.some((field) => field in value)) {
+  if (
+    typeof value !== 'object'
+    || value === null
+    || 'quota' in value
+    || financialFields.some((field) => field in value)
+  ) {
     return false
   }
 
@@ -171,6 +196,7 @@ function migrateLegacyRecord(record: LegacyAgentRecord): AgentRecord {
 
   return {
     ...record,
+    quota: 'General (Opening)',
     farePrice: demoRecord?.farePrice ?? 0,
     totalAmount: demoRecord?.totalAmount ?? 0,
     paymentReceived: demoRecord?.paymentReceived ?? 0,
@@ -180,6 +206,10 @@ function migrateLegacyRecord(record: LegacyAgentRecord): AgentRecord {
       ? 'remaining'
       : demoRecord?.paymentStatus ?? 'remaining',
   }
+}
+
+function migrateRecordWithoutQuota(record: AgentRecordWithoutQuota): AgentRecord {
+  return { ...record, quota: 'General (Opening)' }
 }
 
 export function loadAgents(): Agent[] {
@@ -215,6 +245,12 @@ export function loadAgents(): Agent[] {
       records: records.map((record) => {
         if (isAgentRecord(record)) {
           return record
+        }
+        if (isAgentRecordDetails(record)) {
+          if (!('quota' in record)) {
+            return migrateRecordWithoutQuota(record)
+          }
+          throw new Error('Saved journey records are invalid. Clear the saved agent list and try again.')
         }
         if (isLegacyAgentRecord(record)) {
           return migrateLegacyRecord(record)

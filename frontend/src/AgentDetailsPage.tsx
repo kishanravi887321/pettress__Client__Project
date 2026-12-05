@@ -6,6 +6,7 @@ import {
   saveAgents,
   type Agent,
   type AgentRecord,
+  type JourneyQuota,
   type PaymentMethod,
   type PaymentStatus,
 } from './agents'
@@ -24,6 +25,13 @@ type RecordForm = Omit<
 }
 
 const paymentMethods: PaymentMethod[] = ['Cash', 'UPI', 'Bank transfer', 'Card', 'Other']
+const journeyQuotas: JourneyQuota[] = [
+  'Tatkal',
+  'Premium Tatkal',
+  'General (Opening)',
+  'Counter',
+  'VIP',
+]
 const financialFields = [
   { field: 'farePrice', label: 'Fare price' },
   { field: 'totalAmount', label: 'Total amount' },
@@ -51,6 +59,7 @@ function createEmptyRecordForm(): RecordForm {
     from: '',
     to: '',
     passengerCount: '1',
+    quota: 'General (Opening)',
     farePrice: '0',
     totalAmount: '0',
     paymentReceived: '0',
@@ -107,6 +116,7 @@ function AgentDetailsPage() {
       from: record.from,
       to: record.to,
       passengerCount: String(record.passengerCount),
+      quota: record.quota,
       farePrice: String(record.farePrice),
       totalAmount: String(record.totalAmount),
       paymentReceived: String(record.paymentReceived),
@@ -164,6 +174,7 @@ function AgentDetailsPage() {
       from,
       to,
       passengerCount,
+      quota: recordForm.quota,
       ...financialAmounts,
       paymentMethod: recordForm.paymentMethod,
       paymentStatus: recordForm.paymentStatus,
@@ -302,6 +313,24 @@ function AgentDetailsPage() {
                         value={recordForm.passengerCount}
                       />
                     </div>
+                    <div className="record-input-field">
+                      <label htmlFor="recordQuota">Quota</label>
+                      <select
+                        id="recordQuota"
+                        onChange={(event) => {
+                          const quota = journeyQuotas.find((value) => value === event.target.value)
+                          if (quota) {
+                            updateRecordForm('quota', quota)
+                          }
+                        }}
+                        required
+                        value={recordForm.quota}
+                      >
+                        {journeyQuotas.map((quota) => (
+                          <option key={quota} value={quota}>{quota}</option>
+                        ))}
+                      </select>
+                    </div>
                     {financialFields.map(({ field, label }) => (
                       <div className="record-input-field" key={field}>
                         <label htmlFor={`record-${field}`}>{label} (₹)</label>
@@ -387,6 +416,7 @@ function AgentDetailsPage() {
                       <div className="record-card-meta">
                         <time dateTime={record.journeyDate}>{formatJourneyDate(record.journeyDate)}</time>
                         <span>{record.passengerCount} {record.passengerCount === 1 ? 'passenger' : 'passengers'}</span>
+                        <span className="record-quota">{record.quota}</span>
                         <span>{record.paymentMethod}</span>
                         <span className={`record-payment-status ${record.paymentStatus}`}>
                           {getPaymentStatusLabel(record.paymentStatus)}

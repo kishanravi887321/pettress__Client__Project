@@ -50,13 +50,11 @@ const categoryBadgeStyles: Record<Exclude<ChannelFilter, 'all'>, string> = {
 const statusBadgeStyles: Record<TransactionStatus, string> = {
   paid: 'bg-[#1B47DB]/10 text-[#1B47DB]',
   remaining: 'bg-[#B26552]/14 text-[#B26552]',
-  processing: 'bg-[#C6C3D7]/40 text-[#232E32]',
 }
 
 const statusLabels: Record<TransactionStatus, string> = {
-  paid: 'Settled',
+  paid: 'Paid',
   remaining: 'Due',
-  processing: 'Processing',
 }
 
 function getLocalDateValue() {
@@ -274,7 +272,7 @@ function FintechDashboardPage() {
               <div className="flex items-center gap-2">
                 <span className="inline-flex h-2 w-2 rounded-full bg-[#1B47DB]" />
                 <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/50 uppercase">
-                  Fintech & Operations Intelligence
+                  Rail & Operations Overview
                 </p>
               </div>
               <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#232E32] sm:text-[28px]">
@@ -535,9 +533,8 @@ function FintechDashboardPage() {
                 {(
                   [
                     { id: 'all', label: 'All' },
-                    { id: 'paid', label: 'Settled' },
+                    { id: 'paid', label: 'Paid' },
                     { id: 'remaining', label: 'Due' },
-                    { id: 'processing', label: 'Processing' },
                   ] as const
                 ).map((st) => (
                   <button

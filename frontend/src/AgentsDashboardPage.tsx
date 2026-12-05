@@ -291,7 +291,7 @@ function AgentsDashboardPage() {
                             </span>
                           ) : (
                             <span className="rounded-full bg-[#1B47DB]/10 px-2.5 py-1 text-[#1B47DB]">
-                              Settled
+                              Paid
                             </span>
                           )}
                         </td>

@@ -540,7 +540,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
             </div>
           )}
           <p className="mt-4 text-xs text-[#232E32]/45">
-            Expenses are saved in this browser and automatically reflected in the FinOps Overview ledger.
+            Expenses are saved in this browser and automatically reflected in the dashboard ledger.
           </p>
         </section>
       </div>

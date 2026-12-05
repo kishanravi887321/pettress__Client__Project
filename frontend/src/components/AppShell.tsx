@@ -65,7 +65,6 @@ const notificationsList = [
 ] as const
 
 const workspaces = [
-  { id: 'finops-prod', name: 'TrainInfo · FinOps Prod', region: 'IN-WEST' },
   { id: 'rail-desk', name: 'Rail & Tatkal Desk', region: 'CORRIDOR-01' },
   { id: 'cloud-infra', name: 'VPS & IP Infrastructure', region: 'SGP-MUM' },
 ] as const

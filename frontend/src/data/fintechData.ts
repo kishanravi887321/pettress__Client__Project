@@ -4,7 +4,7 @@ import { loadSales } from '../sales'
 
 export type TimeframeKey = '7D' | '30D' | '90D' | '12M'
 export type ChannelFilter = 'all' | 'rail' | 'software' | 'vps' | 'ip'
-export type TransactionStatus = 'paid' | 'remaining' | 'processing'
+export type TransactionStatus = 'paid' | 'remaining'
 export type TransactionType = 'inflow' | 'outflow'
 
 export type RevenueBarPoint = {
@@ -230,7 +230,7 @@ export const paymentFunnelStages: FunnelStage[] = [
   },
   {
     id: 'settled',
-    stage: 'Settled to Ledger',
+    stage: 'Paid to Ledger',
     count: 1468,
     amount: 1942000,
     conversionRate: 91.1,
@@ -373,7 +373,7 @@ export const baseDemoTransactions: FintechTransaction[] = [
     paidAmount: 18000,
     dues: 11800,
     method: 'UPI',
-    status: 'processing',
+    status: 'remaining',
     source: 'demo',
   },
   {

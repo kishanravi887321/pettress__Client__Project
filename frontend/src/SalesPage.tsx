@@ -615,7 +615,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
             </div>
           )}
           <p className="mt-4 text-xs text-[#232E32]/45">
-            Sales are saved in this browser and automatically reflected in the FinOps Overview ledger.
+            Sales are saved in this browser and automatically reflected in the dashboard ledger.
           </p>
         </section>
       </div>

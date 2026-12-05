@@ -46,7 +46,7 @@ function LoginPage() {
 
             <div className="mt-10">
               <p className="text-[11px] font-bold tracking-[0.16em] text-[#94B5E3] uppercase">
-                FinOps & Agent Intelligence
+                Rail & Agent Intelligence
               </p>
               <h2 className="mt-2 text-2xl font-bold leading-snug tracking-tight sm:text-[28px]">
                 Modern financial clarity for your rail & cloud desks.
@@ -92,7 +92,7 @@ function LoginPage() {
               Sign in to your account
             </h1>
             <p className="mt-1.5 text-sm text-[#232E32]/60">
-              Enter your details to open the TrainInfo FinOps dashboard.
+              Enter your details to open the TrainInfo dashboard.
             </p>
 
             <form className="mt-7 space-y-4" onSubmit={handleSubmit}>

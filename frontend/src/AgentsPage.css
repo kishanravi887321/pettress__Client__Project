@@ -66,6 +66,7 @@
 .agents-nav {
   display: grid;
   gap: 4px;
+  min-width: 0;
 }
 
 .agents-nav-link {
@@ -989,6 +990,136 @@
   line-height: 1.5;
 }
 
+.expense-total-card {
+  min-width: 190px;
+  display: grid;
+  gap: 7px;
+  padding: 14px 17px;
+  border: 1px solid #d9e6f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.expense-total-card span {
+  color: #718196;
+  font-size: 11px;
+}
+
+.expense-total-card strong {
+  color: #245c89;
+  font-size: 20px;
+  font-weight: 720;
+}
+
+.expense-panel {
+  padding: 23px 25px;
+  border: 1px solid #e1e7ee;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(27, 46, 77, 0.045);
+}
+
+.expense-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 17px;
+}
+
+.expense-panel-heading h2 {
+  margin: 0;
+  color: #21364d;
+  font-size: 16px;
+  font-weight: 680;
+}
+
+.expense-form {
+  margin-bottom: 18px;
+  padding: 18px;
+  border: 1px solid #e2eaf1;
+  border-radius: 11px;
+  background: #f9fbfd;
+}
+
+.expense-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.expense-description-field {
+  grid-column: span 1;
+}
+
+.expense-form input {
+  width: 100%;
+  min-width: 0;
+}
+
+.expense-form input:focus {
+  border-color: #3676ac;
+  box-shadow: 0 0 0 3px rgba(54, 118, 172, 0.12);
+}
+
+.expense-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.expense-entry-list {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.expense-entry {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 14px;
+  border: 1px solid #e7edf3;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.expense-entry-description {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.expense-entry-description strong {
+  color: #33495f;
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.expense-entry-description time {
+  color: #8290a0;
+  font-size: 11px;
+}
+
+.expense-entry-amount {
+  flex: 0 0 auto;
+  color: #245c89;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.expense-storage-note {
+  margin: 13px 0 0;
+  color: #94a0ad;
+  font-size: 11px;
+}
+
 .agents-page button:focus-visible,
 .agents-page a:focus-visible {
   outline: 3px solid rgba(54, 118, 172, 0.25);
@@ -1037,13 +1168,21 @@
     grid-column: 1 / -1;
     grid-row: 2;
     display: flex;
+    overflow-x: auto;
     padding-top: 7px;
     border-top: 1px solid #edf1f5;
+    scrollbar-width: none;
+  }
+
+  .agents-nav::-webkit-scrollbar {
+    display: none;
   }
 
   .agents-nav-link {
+    flex: 0 0 auto;
     min-height: 37px;
     padding: 0 9px;
+    white-space: nowrap;
   }
 
   .agents-sidebar-bottom {
@@ -1189,6 +1328,27 @@
   .agent-records-heading {
     align-items: flex-start;
   }
+
+  .expense-welcome {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .expense-total-card {
+    width: 100%;
+  }
+
+  .expense-panel {
+    padding: 19px 16px;
+  }
+
+  .expense-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .expense-description-field {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 400px) {
@@ -1206,6 +1366,18 @@
 
   .record-form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .expense-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .expense-description-field {
+    grid-column: auto;
+  }
+
+  .expense-panel-heading {
+    align-items: flex-start;
   }
 }
 

@@ -2,14 +2,49 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import AgentHeader from './AgentHeader'
 import { loadAgents, saveAgents, type Agent } from './agents'
+import { loadExpenses, type ExpenseEntry } from './expenses'
+import { loadSales, type SaleEntry } from './sales'
 import './AgentsPage.css'
+
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  maximumFractionDigits: 2,
+  style: 'currency',
+  currency: 'INR',
+})
+
+function getRemainingAmount(entry: ExpenseEntry | SaleEntry) {
+  if (entry.category === 'software') {
+    return entry.dues
+  }
+  return entry.status === 'remaining'
+    ? Math.max(entry.totalAmount - entry.paidAmount, 0)
+    : 0
+}
 
 function AgentsDashboardPage() {
   const [agents, setAgents] = useState<Agent[]>(loadAgents)
+  const [expenses] = useState(loadExpenses)
+  const [sales] = useState(loadSales)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [notice, setNotice] = useState('')
   const [isAddFormOpen, setIsAddFormOpen] = useState(false)
+  const journeyRecords = agents.flatMap((agent) => agent.records)
+  const totalRevenue = journeyRecords.reduce((sum, record) => sum + record.totalAmount, 0)
+    + sales.reduce((sum, sale) => sum + sale.totalAmount, 0)
+  const totalProfit = journeyRecords.reduce((sum, record) => sum + record.profit, 0)
+  const totalExpenses = expenses.reduce((sum, expense) => sum + expense.totalAmount, 0)
+  const totalSales = sales.reduce((sum, sale) => sum + sale.totalAmount, 0)
+  const totalDues = journeyRecords.reduce((sum, record) => sum + record.remainingDues, 0)
+    + expenses.reduce((sum, expense) => sum + getRemainingAmount(expense), 0)
+    + sales.reduce((sum, sale) => sum + getRemainingAmount(sale), 0)
+  const metrics = [
+    { label: 'Revenue', value: totalRevenue, hint: 'Journeys and product sales', symbol: '₹', tone: 'revenue' },
+    { label: 'Profit', value: totalProfit, hint: 'Recorded journey profit', symbol: '+', tone: 'profit' },
+    { label: 'Total expenses', value: totalExpenses, hint: 'All expense entries', symbol: '−', tone: 'expenses' },
+    { label: 'Total sales', value: totalSales, hint: 'Software, IP, and VPS', symbol: '↗', tone: 'sales' },
+    { label: 'Total dues / remaining', value: totalDues, hint: 'Journeys, sales, and expenses', symbol: '!', tone: 'dues' },
+  ]
 
   function handleAddAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -52,9 +87,9 @@ function AgentsDashboardPage() {
       <div className="agents-content">
         <section aria-labelledby="agents-page-title" className="agents-welcome">
           <div>
-            <p className="agents-eyebrow">CONTACT DIRECTORY</p>
-            <h1 id="agents-page-title">Your agents</h1>
-            <p>Manage your agent contacts and open a profile to see their details.</p>
+            <p className="agents-eyebrow">BUSINESS OVERVIEW</p>
+            <h1 id="agents-page-title">Dashboard</h1>
+            <p>Review your financial overview and manage your agent records.</p>
           </div>
           <div className="agents-header-actions">
             <div aria-label={`${agents.length} agents`} className="agents-count">
@@ -76,6 +111,19 @@ function AgentsDashboardPage() {
               <span aria-hidden="true">{isAddFormOpen ? '×' : '+'}</span>
             </button>
           </div>
+        </section>
+
+        <section aria-label="Financial overview" className="dashboard-metrics">
+          {metrics.map((metric) => (
+            <article className={`dashboard-metric-card ${metric.tone}`} key={metric.label}>
+              <span aria-hidden="true" className="dashboard-metric-icon">{metric.symbol}</span>
+              <div className="dashboard-metric-details">
+                <h2>{metric.label}</h2>
+                <strong>{currencyFormatter.format(metric.value)}</strong>
+                <span>{metric.hint}</span>
+              </div>
+            </article>
+          ))}
         </section>
 
         <section

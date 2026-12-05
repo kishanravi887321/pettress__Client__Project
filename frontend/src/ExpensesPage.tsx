@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import AgentHeader from './AgentHeader'
 import {
@@ -52,6 +52,15 @@ function formatExpenseDate(value: string) {
 function ExpensesPage() {
   const { category: categoryParam } = useParams()
   const category = isExpenseCategory(categoryParam) ? categoryParam : null
+
+  if (!category) {
+    return <Navigate replace to="/dashboard" />
+  }
+
+  return <ExpenseCategoryPage category={category} key={category} />
+}
+
+function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const [expenses, setExpenses] = useState<ExpenseEntry[]>(loadExpenses)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [date, setDate] = useState(getLocalDateValue)
@@ -62,22 +71,6 @@ function ExpensesPage() {
   const [dues, setDues] = useState('')
   const [status, setStatus] = useState<ExpenseStatus>('remaining')
   const [notice, setNotice] = useState('')
-
-  useEffect(() => {
-    setIsFormOpen(false)
-    setDate(getLocalDateValue())
-    setName('')
-    setSeries('')
-    setTotalAmount('')
-    setPaidAmount('')
-    setDues('')
-    setStatus('remaining')
-    setNotice('')
-  }, [category])
-
-  if (!category) {
-    return <Navigate replace to="/dashboard" />
-  }
 
   const categoryInfo = expenseCategories[category]
   const categoryExpenses = expenses
@@ -99,9 +92,6 @@ function ExpensesPage() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!category) {
-      return
-    }
 
     const numericTotal = Number(totalAmount)
     const numericPaid = Number(paidAmount)

@@ -22,7 +22,11 @@ ESM import `dotenv/config` and validates configuration at startup. Set
 `CORS_ORIGIN` to a comma-separated list of allowed frontend origins. Set
 `TRUST_PROXY_HOPS` only when the service is behind a known number of trusted
 reverse proxies. `GOOGLE_CLIENT_ID` must match the OAuth client configured in
-the frontend for Google sign-in.
+the frontend for Google sign-in. Configure distinct random
+`ACCESS_TOKEN_SECRET` and `REFRESH_TOKEN_SECRET` values of at least 32 bytes,
+plus `ACCESS_TOKEN_EXPIRATION` and `REFRESH_TOKEN_EXPIRATION` durations (for
+example, `15m` and `7d`). The refresh token is stored in an HttpOnly cookie and
+rotated when `/api/v1/auth/refresh` is called.
 
 ## Commands
 
@@ -31,6 +35,8 @@ the frontend for Google sign-in.
 - `npm test` runs the API smoke tests.
 
 The versioned liveness endpoint is `GET /api/v1/health`. Google sign-in uses
-`POST /api/v1/auth/google` to verify the credential and create or update a user.
-Rate limiting uses in-memory storage by default; configure a shared store
-before deploying multiple backend instances.
+`POST /api/v1/auth/google` to verify the credential, upsert the user, and issue
+an access token plus an HttpOnly refresh cookie. `POST /api/v1/auth/refresh`
+rotates the refresh token; `POST /api/v1/auth/logout` revokes the refresh
+session. Rate limiting uses in-memory storage by default; configure a shared
+store before deploying multiple backend instances.

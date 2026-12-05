@@ -7,7 +7,7 @@ const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
-  
+
 const mongodbUri = process.env.MONGODB_URI;
 const databaseName = process.env.DATABASE_NAME;
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -15,7 +15,26 @@ const accessTokenSecret = process.env.ACCESS_TOKEN_SECRET?.trim();
 const refreshTokenSecret = process.env.REFRESH_TOKEN_SECRET?.trim();
 const accessTokenExpiration = process.env.ACCESS_TOKEN_EXPIRATION?.trim();
 const refreshTokenExpiration = process.env.REFRESH_TOKEN_EXPIRATION?.trim();
-  
+
+function getTokenExpirationSeconds(value, name) {
+  const match = /^([1-9]\d*)(s|m|h|d)$/.exec(value ?? '');
+  if (!match) {
+    throw new Error(`${name} must be a positive duration such as 15m or 7d.`);
+  }
+
+  const unitSeconds = {
+    s: 1,
+    m: 60,
+    h: 60 * 60,
+    d: 24 * 60 * 60,
+  }[match[2]];
+  const seconds = Number(match[1]) * unitSeconds;
+  if (!Number.isSafeInteger(seconds)) {
+    throw new Error(`${name} is too large.`);
+  }
+
+  return seconds;
+}
 
 if (!['development', 'test', 'production'].includes(nodeEnv)) {
   throw new Error('NODE_ENV must be development, test, or production.');
@@ -45,6 +64,32 @@ if (!googleClientId) {
   throw new Error('GOOGLE_CLIENT_ID must be configured.');
 }
 
+if (
+  !accessTokenSecret
+  || Buffer.byteLength(accessTokenSecret, 'utf8') < 32
+  || !refreshTokenSecret
+  || Buffer.byteLength(refreshTokenSecret, 'utf8') < 32
+) {
+  throw new Error('Access and refresh token secrets must each be at least 32 bytes.');
+}
+
+if (accessTokenSecret === refreshTokenSecret) {
+  throw new Error('Access and refresh token secrets must be different.');
+}
+
+const accessTokenExpirationSeconds = getTokenExpirationSeconds(
+  accessTokenExpiration,
+  'ACCESS_TOKEN_EXPIRATION',
+);
+const refreshTokenExpirationSeconds = getTokenExpirationSeconds(
+  refreshTokenExpiration,
+  'REFRESH_TOKEN_EXPIRATION',
+);
+
+if (refreshTokenExpirationSeconds <= accessTokenExpirationSeconds) {
+  throw new Error('REFRESH_TOKEN_EXPIRATION must be longer than ACCESS_TOKEN_EXPIRATION.');
+}
+
 export const env = Object.freeze({
   nodeEnv,
   port,
@@ -57,4 +102,6 @@ export const env = Object.freeze({
   refreshTokenSecret,
   accessTokenExpiration,
   refreshTokenExpiration,
+  accessTokenExpirationSeconds,
+  refreshTokenExpirationSeconds,
 });

@@ -8,13 +8,15 @@ import {
   type NewSaleEntry,
   type SaleCategory,
   type SaleEntry,
-  type SaleStatus,
 } from './sales'
 import {
   createSale,
+  getSalesSummary,
   listSales,
   updateSale,
+  type CommerceSummary,
 } from './services/commerce.api'
+import { calculateCommerceFinancials } from './services/commerceCalculations'
 
 const salesCategories: Record<
   SaleCategory,
@@ -64,6 +66,13 @@ function SalesPage() {
 
 function SaleCategoryPage({ category }: { category: SaleCategory }) {
   const [sales, setSales] = useState<SaleEntry[]>([])
+  const [summary, setSummary] = useState<CommerceSummary>({
+    totalRecords: 0,
+    totalAmount: 0,
+    paidAmount: 0,
+    totalDues: 0,
+    dueRecords: 0,
+  })
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -75,38 +84,49 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
   const [date, setDate] = useState(getLocalDateValue)
   const [totalAmount, setTotalAmount] = useState('')
   const [paidAmount, setPaidAmount] = useState('')
-  const [dues, setDues] = useState('')
-  const [status, setStatus] = useState<SaleStatus>('remaining')
   const [notice, setNotice] = useState('')
   const [editingSaleId, setEditingSaleId] = useState<string | null>(null)
   const [expandedSaleId, setExpandedSaleId] = useState<string | null>(null)
 
   useEffect(() => {
     let isMounted = true
-    listSales()
-      .then((loadedSales) => {
-        if (isMounted) {
-          setSales(loadedSales)
+    Promise.allSettled([listSales(), getSalesSummary({ category })])
+      .then(([salesResult, summaryResult]) => {
+        if (!isMounted) return
+        if (salesResult.status === 'fulfilled') {
+          setSales(salesResult.value)
+        } else {
+          setNotice(
+            salesResult.reason instanceof Error
+              ? salesResult.reason.message
+              : 'Unable to load sales.',
+          )
         }
-      })
-      .catch((error: unknown) => {
-        if (isMounted) {
-          setNotice(error instanceof Error ? error.message : 'Unable to load sales.')
+        if (summaryResult.status === 'fulfilled') {
+          setSummary(summaryResult.value)
+        } else {
+          setNotice(
+            summaryResult.reason instanceof Error
+              ? summaryResult.reason.message
+              : 'Unable to load sales summary.',
+          )
         }
       })
       .finally(() => {
-        if (isMounted) {
-          setIsLoading(false)
-        }
+        if (isMounted) setIsLoading(false)
       })
 
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [category])
 
   const categoryInfo = salesCategories[category]
   const endDate = getDateAfter30Days(date)
+  const calculatedFinancials = calculateCommerceFinancials(
+    Number(totalAmount),
+    Number(paidAmount),
+  )
   const categorySales = sales
     .filter((sale) => sale.category === category)
     .filter((sale) => {
@@ -118,9 +138,6 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
         .includes(q)
     })
     .sort((left, right) => right.date.localeCompare(left.date))
-  const total = categorySales.reduce((sum, sale) => sum + sale.totalAmount, 0)
-  const totalPaid = categorySales.reduce((sum, sale) => sum + sale.paidAmount, 0)
-
   function closeForm() {
     setIsFormOpen(false)
     setEditingSaleId(null)
@@ -131,8 +148,6 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
     setDate(getLocalDateValue())
     setTotalAmount('')
     setPaidAmount('')
-    setDues('')
-    setStatus('remaining')
     setNotice('')
   }
 
@@ -151,13 +166,9 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
     if (sale.category === 'software') {
       setName(sale.name)
       setSeries('')
-      setDues(String(sale.dues))
-      setStatus('remaining')
     } else {
       setName('')
       setSeries(sale.series)
-      setDues('0')
-      setStatus(sale.status)
     }
     setNotice('')
     setIsFormOpen(true)
@@ -188,17 +199,16 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
       setNotice('Enter a valid paid amount of zero or greater.')
       return
     }
+    if (numericPaid > numericTotal) {
+      setNotice('Paid amount cannot exceed the total amount.')
+      return
+    }
 
     let nextSale: NewSaleEntry
     if (category === 'software') {
       const trimmedName = name.trim()
-      const numericDues = Number(dues)
       if (!trimmedName) {
         setNotice('Enter a name for this software sale.')
-        return
-      }
-      if (!Number.isFinite(numericDues) || numericDues < 0) {
-        setNotice('Enter valid dues of zero or greater.')
         return
       }
 
@@ -210,7 +220,6 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
         date,
         totalAmount: numericTotal,
         paidAmount: numericPaid,
-        dues: numericDues,
       }
     } else {
       const trimmedSeries = series.trim()
@@ -227,7 +236,6 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
         date,
         totalAmount: numericTotal,
         paidAmount: numericPaid,
-        status,
       }
     }
 
@@ -243,6 +251,15 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
         setSales((currentSales) => [savedSale, ...currentSales])
       }
       closeForm()
+      void getSalesSummary({ category })
+        .then(setSummary)
+        .catch((error: unknown) => {
+          setNotice(
+            error instanceof Error
+              ? `Sale saved, but its summary could not be refreshed: ${error.message}`
+              : 'Sale saved, but its summary could not be refreshed.',
+          )
+        })
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Unable to save this sale.')
     } finally {
@@ -276,10 +293,11 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
               Total Sales Volume
             </span>
             <strong className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl">
-              {currencyFormatter.format(total)}
+              {currencyFormatter.format(summary.totalAmount)}
             </strong>
             <span className="mt-2 text-xs text-white/75 tabular-nums">
-              Collected: {currencyFormatter.format(totalPaid)}
+              Collected: {currencyFormatter.format(summary.paidAmount)}
+              {' · '}Dues: {currencyFormatter.format(summary.totalDues)}
             </span>
           </div>
         </section>
@@ -452,13 +470,11 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       </label>
                       <input
                         id="saleDues"
-                        min="0"
-                        onChange={(event) => setDues(event.target.value)}
-                        required
+                        readOnly
                         step="0.01"
                         type="number"
-                        value={dues}
-                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                        value={calculatedFinancials.dues}
+                        className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
                       />
                     </div>
                   </>
@@ -541,37 +557,25 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                     <div className="flex flex-col gap-1.5">
                       <label
                         className="text-xs font-semibold text-[#232E32]/75"
-                        htmlFor="saleStatus"
+                        htmlFor="saleInfrastructureDues"
                       >
-                        Status
+                        Dues (₹)
                       </label>
-                      <select
-                        id="saleStatus"
-                        onChange={(event) => {
-                          const nextStatus = event.target.value
-                          if (
-                            nextStatus === 'paid' ||
-                            nextStatus === 'remaining'
-                          ) {
-                            setStatus(nextStatus)
-                          }
-                        }}
-                        value={status}
-                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
-                      >
-                        <option value="paid">Paid</option>
-                        <option value="remaining">Remaining</option>
-                      </select>
+                      <input
+                        id="saleInfrastructureDues"
+                        readOnly
+                        step="0.01"
+                        type="number"
+                        value={calculatedFinancials.dues}
+                        className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
+                      />
                     </div>
                   </>
                 )}
               </div>
 
               <p className="mt-3 text-xs text-[#232E32]/55">
-                Customer details are required.{' '}
-                {category === 'software'
-                  ? 'Amounts and dues are entered manually.'
-                  : 'Amounts and status are entered manually.'}
+                Customer details are required. Dues and payment status are calculated from total and paid amounts.
               </p>
               {notice && (
                 <p
@@ -730,21 +734,18 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                             {currencyFormatter.format(sale.paidAmount)}
                           </dd>
                         </div>
-                        {sale.category === 'software' ? (
-                          <div>
-                            <dt className="text-[#232E32]/55">Dues</dt>
-                            <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
-                              {currencyFormatter.format(sale.dues)}
-                            </dd>
-                          </div>
-                        ) : (
-                          <div>
-                            <dt className="text-[#232E32]/55">Status</dt>
-                            <dd className="mt-0.5 font-semibold text-[#232E32]">
-                              {sale.status === 'paid' ? 'Paid' : 'Remaining'}
-                            </dd>
-                          </div>
-                        )}
+                        <div>
+                          <dt className="text-[#232E32]/55">Dues</dt>
+                          <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
+                            {currencyFormatter.format(sale.dues)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">Status</dt>
+                          <dd className="mt-0.5 font-semibold text-[#232E32]">
+                            {sale.status === 'paid' ? 'Paid' : 'Remaining'}
+                          </dd>
+                        </div>
                       </dl>
                     </div>
 

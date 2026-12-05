@@ -438,10 +438,6 @@ export function buildCombinedTransactions(
   }
 
   for (const sale of sales) {
-    const dues =
-      sale.category === 'software'
-        ? sale.dues
-        : Math.max(0, sale.totalAmount - sale.paidAmount)
     combined.push({
       id: `sale-${sale.id}`,
       reference: sale.category === 'software' ? sale.name : sale.series,
@@ -452,19 +448,15 @@ export function buildCombinedTransactions(
       date: sale.date,
       amount: sale.totalAmount,
       paidAmount: sale.paidAmount,
-      dues,
+      dues: sale.dues,
       method: 'Not recorded',
-      status: dues > 0 ? 'remaining' : 'paid',
+      status: sale.status,
       profit: null,
       source: 'sale',
     })
   }
 
   for (const exp of expenses) {
-    const dues =
-      exp.category === 'software'
-        ? exp.dues
-        : Math.max(0, exp.totalAmount - exp.paidAmount)
     combined.push({
       id: `exp-${exp.id}`,
       reference: exp.category === 'software' ? exp.name : exp.series,
@@ -475,9 +467,9 @@ export function buildCombinedTransactions(
       date: exp.date,
       amount: exp.totalAmount,
       paidAmount: exp.paidAmount,
-      dues,
+      dues: exp.dues,
       method: 'Not recorded',
-      status: dues > 0 ? 'remaining' : 'paid',
+      status: exp.status,
       profit: null,
       source: 'expense',
     })

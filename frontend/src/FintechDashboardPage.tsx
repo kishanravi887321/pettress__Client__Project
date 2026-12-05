@@ -27,7 +27,14 @@ import {
 } from './data/fintechData'
 import { formatDate } from './dates'
 import type { NewSaleEntry, SaleCategory, SaleEntry } from './sales'
-import { createSale, listExpenses, listSales } from './services/commerce.api'
+import {
+  createSale,
+  getExpensesSummary,
+  getSalesSummary,
+  listExpenses,
+  listSales,
+  type CommerceSummary,
+} from './services/commerce.api'
 
 const categoryLabels: Record<Exclude<ChannelFilter, 'all'>, string> = {
   rail: 'Rail & PNR',
@@ -79,6 +86,60 @@ function getTimeframeStartDate(timeframe: TimeframeKey) {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+const emptyCommerceSummary: CommerceSummary = {
+  totalRecords: 0,
+  totalAmount: 0,
+  paidAmount: 0,
+  totalDues: 0,
+  dueRecords: 0,
+}
+
+async function loadCommerceSummaries(timeframe: TimeframeKey, channel: ChannelFilter) {
+  if (channel === 'rail') {
+    return {
+      sales: emptyCommerceSummary,
+      expenses: emptyCommerceSummary,
+      error: '',
+    }
+  }
+
+  const category =
+    channel === 'software' || channel === 'vps' || channel === 'ip'
+      ? channel
+      : undefined
+  const options = {
+    startDate: getTimeframeStartDate(timeframe),
+    endDate: getLocalDateValue(),
+    ...(category ? { category } : {}),
+  }
+  const [salesResult, expensesResult] = await Promise.allSettled([
+    getSalesSummary(options),
+    getExpensesSummary(options),
+  ])
+  const errors: string[] = []
+
+  if (salesResult.status === 'rejected') {
+    errors.push(
+      salesResult.reason instanceof Error
+        ? salesResult.reason.message
+        : 'Unable to load sales summary.',
+    )
+  }
+  if (expensesResult.status === 'rejected') {
+    errors.push(
+      expensesResult.reason instanceof Error
+        ? expensesResult.reason.message
+        : 'Unable to load expense summary.',
+    )
+  }
+
+  return {
+    sales: salesResult.status === 'fulfilled' ? salesResult.value : emptyCommerceSummary,
+    expenses: expensesResult.status === 'fulfilled' ? expensesResult.value : emptyCommerceSummary,
+    error: errors.join(' '),
+  }
+}
+
 function FintechDashboardPage() {
   const [searchParams] = useSearchParams()
   const [timeframe, setTimeframe] = useState<TimeframeKey>('30D')
@@ -94,10 +155,14 @@ function FintechDashboardPage() {
   const [agents, setAgents] = useState<Agent[]>([])
   const [sales, setSales] = useState<SaleEntry[]>([])
   const [expenses, setExpenses] = useState<ExpenseEntry[]>([])
+  const [salesSummary, setSalesSummary] = useState(emptyCommerceSummary)
+  const [expensesSummary, setExpensesSummary] = useState(emptyCommerceSummary)
   const [agentLoadError, setAgentLoadError] = useState('')
   const [salesLoadError, setSalesLoadError] = useState('')
   const [expensesLoadError, setExpensesLoadError] = useState('')
+  const [commerceSummaryLoadError, setCommerceSummaryLoadError] = useState('')
   const [isLiveDataLoading, setIsLiveDataLoading] = useState(true)
+  const [isCommerceSummaryLoading, setIsCommerceSummaryLoading] = useState(true)
   const [isQuickSaving, setIsQuickSaving] = useState(false)
 
   // Quick Entry modal state
@@ -159,6 +224,21 @@ function FintechDashboardPage() {
     }
   }, [])
 
+  useEffect(() => {
+    let isMounted = true
+    void loadCommerceSummaries(timeframe, channel).then((summary) => {
+      if (!isMounted) return
+      setSalesSummary(summary.sales)
+      setExpensesSummary(summary.expenses)
+      setCommerceSummaryLoadError(summary.error)
+      setIsCommerceSummaryLoading(false)
+    })
+
+    return () => {
+      isMounted = false
+    }
+  }, [timeframe, channel])
+
   function handleSearchChange(value: string) {
     setSearchQuery(value)
     setCurrentPage(1)
@@ -217,21 +297,20 @@ function FintechDashboardPage() {
   )
 
   const kpiSummary = useMemo(() => {
-    const grossRevenue = periodTransactions
+    const railTransactions = periodTransactions
+      .filter((transaction) => transaction.category === 'rail')
+    const railRevenue = railTransactions
       .filter((transaction) => transaction.type === 'inflow')
       .reduce((sum, transaction) => sum + transaction.amount, 0)
-    const totalExpenses = periodTransactions
-      .filter((transaction) => transaction.type === 'outflow')
-      .reduce((sum, transaction) => sum + transaction.amount, 0)
-    const totalSales = periodTransactions
-      .filter((transaction) => transaction.type === 'inflow' && transaction.category !== 'rail')
-      .reduce((sum, transaction) => sum + transaction.amount, 0)
-    const paidRailProfit = periodTransactions
-      .filter((transaction) => transaction.category === 'rail')
+    const paidRailProfit = railTransactions
       .reduce((sum, transaction) => sum + (transaction.profit ?? 0), 0)
+    const grossRevenue = railRevenue + salesSummary.totalAmount
+    const totalExpenses = expensesSummary.totalAmount
+    const totalSales = salesSummary.totalAmount
     const netProfit = paidRailProfit + totalSales - totalExpenses
-    const pendingDues = periodTransactions
+    const railDues = railTransactions
       .reduce((sum, transaction) => sum + transaction.dues, 0)
+    const pendingDues = railDues + salesSummary.totalDues + expensesSummary.totalDues
 
     return {
       grossRevenue,
@@ -239,9 +318,15 @@ function FintechDashboardPage() {
       pendingDues,
       totalExpenses,
       totalSales,
-      dueCount: periodTransactions.filter((transaction) => transaction.dues > 0).length,
+      dueCount: railTransactions.filter((transaction) => transaction.dues > 0).length
+        + salesSummary.dueRecords
+        + expensesSummary.dueRecords,
     }
-  }, [periodTransactions])
+  }, [periodTransactions, salesSummary, expensesSummary])
+
+  const isFinancialSummaryLoading = isLiveDataLoading || isCommerceSummaryLoading
+  const timeframeRangeLabel =
+    `${formatDate(getTimeframeStartDate(timeframe))} – ${formatDate(getLocalDateValue())}`
 
   function toggleSort(field: 'date' | 'amount') {
     if (sortField === field) {
@@ -276,8 +361,11 @@ function FintechDashboardPage() {
       setEntryNotice('Enter a valid paid amount.')
       return
     }
+    if (paidNum > totalNum) {
+      setEntryNotice('Paid amount cannot exceed the total amount.')
+      return
+    }
 
-    const dues = Math.max(0, totalNum - paidNum)
     const dateStr = getLocalDateValue()
     const nextEntry: NewSaleEntry =
       entryCategory === 'software'
@@ -289,7 +377,6 @@ function FintechDashboardPage() {
             date: dateStr,
             totalAmount: totalNum,
             paidAmount: paidNum,
-            dues,
           }
         : {
             category: entryCategory,
@@ -299,13 +386,19 @@ function FintechDashboardPage() {
             date: dateStr,
             totalAmount: totalNum,
             paidAmount: paidNum,
-            status: (dues > 0 ? 'remaining' : 'paid') as 'paid' | 'remaining',
           }
 
     setIsQuickSaving(true)
     try {
       const savedSale = await createSale(nextEntry)
       setSales((currentSales) => [savedSale, ...currentSales])
+      setIsCommerceSummaryLoading(true)
+      setCommerceSummaryLoadError('')
+      const summary = await loadCommerceSummaries(timeframe, channel)
+      setSalesSummary(summary.sales)
+      setExpensesSummary(summary.expenses)
+      setCommerceSummaryLoadError(summary.error)
+      setIsCommerceSummaryLoading(false)
       setEntryCustomer('')
       setEntryPhone('')
       setEntryItemName('')
@@ -360,7 +453,7 @@ function FintechDashboardPage() {
             </div>
           </div>
 
-          {[agentLoadError, salesLoadError, expensesLoadError]
+          {[agentLoadError, salesLoadError, expensesLoadError, commerceSummaryLoadError]
             .filter(Boolean)
             .map((error) => (
               <p
@@ -395,6 +488,8 @@ function FintechDashboardPage() {
                   onClick={() => {
                     setChannel(item.id)
                     setCurrentPage(1)
+                    setIsCommerceSummaryLoading(true)
+                    setCommerceSummaryLoadError('')
                   }}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                     channel === item.id
@@ -415,6 +510,8 @@ function FintechDashboardPage() {
                   onClick={() => {
                     setTimeframe(tf)
                     setCurrentPage(1)
+                    setIsCommerceSummaryLoading(true)
+                    setCommerceSummaryLoadError('')
                   }}
                   className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
                     timeframe === tf
@@ -449,10 +546,10 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight tabular-nums sm:text-[34px]">
-                {isLiveDataLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.grossRevenue)}
+                {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.grossRevenue)}
               </p>
               <p className="mt-0.5 text-xs text-white/75 tabular-nums">
-                {isLiveDataLoading
+                {isFinancialSummaryLoading
                   ? 'Loading your account records'
                   : `${formatCurrency(kpiSummary.grossRevenue)} bookings and product sales`}
               </p>
@@ -477,7 +574,7 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {isLiveDataLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.totalSales)}
+                {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.totalSales)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55">
                 Software, VPS, and IP sales
@@ -504,7 +601,7 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {isLiveDataLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.totalExpenses)}
+                {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.totalExpenses)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55">
                 Recorded expense entries
@@ -535,7 +632,7 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {isLiveDataLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.netProfit)}
+                {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.netProfit)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
                 Paid rail profit + sales − expenses
@@ -565,10 +662,10 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {isLiveDataLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.pendingDues)}
+                {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.pendingDues)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                {isLiveDataLoading ? 'Loading records' : `${kpiSummary.dueCount} records with outstanding balances`}
+                {isFinancialSummaryLoading ? 'Loading records' : `${kpiSummary.dueCount} records with outstanding balances`}
               </p>
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
@@ -588,7 +685,8 @@ function FintechDashboardPage() {
                 Bookings, Sales & Payments
               </h2>
               <p className="text-xs text-[#232E32]/55">
-                Rail PNRs, software, VPS, and IP sales or expense records ({filteredTransactions.length} entries)
+                Rail PNRs, software, VPS, and IP sales or expense records
+                {' '}({filteredTransactions.length} entries) · {timeframeRangeLabel}
               </p>
             </div>
 

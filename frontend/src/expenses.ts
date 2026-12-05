@@ -12,6 +12,7 @@ export type SoftwareExpense = ExpenseAmounts & {
   date: string
   name: string
   dues: number
+  status: ExpenseStatus
 }
 
 export type InfrastructureExpense = ExpenseAmounts & {
@@ -19,10 +20,11 @@ export type InfrastructureExpense = ExpenseAmounts & {
   category: 'vps' | 'ip'
   series: string
   date: string
+  dues: number
   status: ExpenseStatus
 }
 
 export type ExpenseEntry = SoftwareExpense | InfrastructureExpense
 export type NewExpenseEntry =
-  | Omit<SoftwareExpense, 'id'>
-  | Omit<InfrastructureExpense, 'id'>
+  | Omit<SoftwareExpense, 'id' | 'dues' | 'status'>
+  | Omit<InfrastructureExpense, 'id' | 'dues' | 'status'>

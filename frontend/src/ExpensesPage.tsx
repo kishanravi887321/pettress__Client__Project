@@ -8,13 +8,15 @@ import {
   type NewExpenseEntry,
   type ExpenseCategory,
   type ExpenseEntry,
-  type ExpenseStatus,
 } from './expenses'
 import {
   createExpense,
+  getExpensesSummary,
   listExpenses,
   updateExpense,
+  type CommerceSummary,
 } from './services/commerce.api'
+import { calculateCommerceFinancials } from './services/commerceCalculations'
 
 const expenseCategories: Record<
   ExpenseCategory,
@@ -65,6 +67,13 @@ function ExpensesPage() {
 
 function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const [expenses, setExpenses] = useState<ExpenseEntry[]>([])
+  const [summary, setSummary] = useState<CommerceSummary>({
+    totalRecords: 0,
+    totalAmount: 0,
+    paidAmount: 0,
+    totalDues: 0,
+    dueRecords: 0,
+  })
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -74,38 +83,49 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const [series, setSeries] = useState('')
   const [totalAmount, setTotalAmount] = useState('')
   const [paidAmount, setPaidAmount] = useState('')
-  const [dues, setDues] = useState('')
-  const [status, setStatus] = useState<ExpenseStatus>('remaining')
   const [notice, setNotice] = useState('')
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)
   const [expandedExpenseId, setExpandedExpenseId] = useState<string | null>(null)
 
   useEffect(() => {
     let isMounted = true
-    listExpenses()
-      .then((loadedExpenses) => {
-        if (isMounted) {
-          setExpenses(loadedExpenses)
+    Promise.allSettled([listExpenses(), getExpensesSummary({ category })])
+      .then(([expensesResult, summaryResult]) => {
+        if (!isMounted) return
+        if (expensesResult.status === 'fulfilled') {
+          setExpenses(expensesResult.value)
+        } else {
+          setNotice(
+            expensesResult.reason instanceof Error
+              ? expensesResult.reason.message
+              : 'Unable to load expenses.',
+          )
         }
-      })
-      .catch((error: unknown) => {
-        if (isMounted) {
-          setNotice(error instanceof Error ? error.message : 'Unable to load expenses.')
+        if (summaryResult.status === 'fulfilled') {
+          setSummary(summaryResult.value)
+        } else {
+          setNotice(
+            summaryResult.reason instanceof Error
+              ? summaryResult.reason.message
+              : 'Unable to load expense summary.',
+          )
         }
       })
       .finally(() => {
-        if (isMounted) {
-          setIsLoading(false)
-        }
+        if (isMounted) setIsLoading(false)
       })
 
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [category])
 
   const categoryInfo = expenseCategories[category]
   const endDate = getDateAfter30Days(date)
+  const calculatedFinancials = calculateCommerceFinancials(
+    Number(totalAmount),
+    Number(paidAmount),
+  )
   const categoryExpenses = expenses
     .filter((expense) => expense.category === category)
     .filter((expense) => {
@@ -115,11 +135,6 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
       return label.toLowerCase().includes(q)
     })
     .sort((left, right) => right.date.localeCompare(left.date))
-  const total = categoryExpenses.reduce(
-    (sum, expense) => sum + expense.totalAmount,
-    0,
-  )
-
   function closeForm() {
     setIsFormOpen(false)
     setEditingExpenseId(null)
@@ -128,8 +143,6 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
     setSeries('')
     setTotalAmount('')
     setPaidAmount('')
-    setDues('')
-    setStatus('remaining')
     setNotice('')
   }
 
@@ -146,13 +159,9 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
     if (expense.category === 'software') {
       setName(expense.name)
       setSeries('')
-      setDues(String(expense.dues))
-      setStatus('remaining')
     } else {
       setName('')
       setSeries(expense.series)
-      setDues('0')
-      setStatus(expense.status)
     }
     setNotice('')
     setIsFormOpen(true)
@@ -171,17 +180,16 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
       setNotice('Enter a valid paid amount of zero or greater.')
       return
     }
+    if (numericPaid > numericTotal) {
+      setNotice('Paid amount cannot exceed the total amount.')
+      return
+    }
 
     let nextExpense: NewExpenseEntry
     if (category === 'software') {
       const trimmedName = name.trim()
-      const numericDues = Number(dues)
       if (!trimmedName) {
         setNotice('Enter a name for this software expense.')
-        return
-      }
-      if (!Number.isFinite(numericDues) || numericDues < 0) {
-        setNotice('Enter valid dues of zero or greater.')
         return
       }
 
@@ -191,7 +199,6 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
         name: trimmedName,
         totalAmount: numericTotal,
         paidAmount: numericPaid,
-        dues: numericDues,
       }
     } else {
       const trimmedSeries = series.trim()
@@ -206,7 +213,6 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
         date,
         totalAmount: numericTotal,
         paidAmount: numericPaid,
-        status,
       }
     }
     setIsSaving(true)
@@ -223,6 +229,15 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
         setExpenses((currentExpenses) => [savedExpense, ...currentExpenses])
       }
       closeForm()
+      void getExpensesSummary({ category })
+        .then(setSummary)
+        .catch((error: unknown) => {
+          setNotice(
+            error instanceof Error
+              ? `Expense saved, but its summary could not be refreshed: ${error.message}`
+              : 'Expense saved, but its summary could not be refreshed.',
+          )
+        })
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Unable to save this expense.')
     } finally {
@@ -255,10 +270,11 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
               Total Outflow
             </span>
             <strong className="mt-2 text-2xl font-bold text-[#94B5E3] tabular-nums sm:text-3xl">
-              {currencyFormatter.format(total)}
+              {currencyFormatter.format(summary.totalAmount)}
             </strong>
             <span className="mt-2 text-xs text-white/60">
-              {categoryExpenses.length} recorded cycles
+              Paid {currencyFormatter.format(summary.paidAmount)}
+              {' · '}Dues {currencyFormatter.format(summary.totalDues)}
             </span>
           </div>
         </section>
@@ -392,13 +408,11 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                       </label>
                       <input
                         id="expenseDues"
-                        min="0"
-                        onChange={(event) => setDues(event.target.value)}
-                        required
+                        readOnly
                         step="0.01"
                         type="number"
-                        value={dues}
-                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                        value={calculatedFinancials.dues}
+                        className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
                       />
                     </div>
                   </>
@@ -481,34 +495,25 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                     <div className="flex flex-col gap-1.5">
                       <label
                         className="text-xs font-semibold text-[#232E32]/75"
-                        htmlFor="expenseStatus"
+                        htmlFor="expenseInfrastructureDues"
                       >
-                        Status
+                        Dues (₹)
                       </label>
-                      <select
-                        id="expenseStatus"
-                        onChange={(event) => {
-                          const nextStatus = event.target.value
-                          if (
-                            nextStatus === 'paid' ||
-                            nextStatus === 'remaining'
-                          ) {
-                            setStatus(nextStatus)
-                          }
-                        }}
-                        value={status}
-                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
-                      >
-                        <option value="paid">Paid</option>
-                        <option value="remaining">Remaining</option>
-                      </select>
+                      <input
+                        id="expenseInfrastructureDues"
+                        readOnly
+                        step="0.01"
+                        type="number"
+                        value={calculatedFinancials.dues}
+                        className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
+                      />
                     </div>
                   </>
                 )}
               </div>
 
               <p className="mt-3 text-xs text-[#232E32]/55">
-                Amounts and {category === 'software' ? 'dues' : 'status'} are entered manually.
+                Dues and payment status are calculated from total and paid amounts.
               </p>
               {notice && (
                 <p
@@ -648,29 +653,26 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                             {currencyFormatter.format(expense.paidAmount)}
                           </dd>
                         </div>
-                        {expense.category === 'software' ? (
-                          <div>
-                            <dt className="text-[#232E32]/55">Dues</dt>
-                            <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
-                              {currencyFormatter.format(expense.dues)}
-                            </dd>
-                          </div>
-                        ) : (
-                          <div>
-                            <dt className="text-[#232E32]/55">Status</dt>
-                            <dd className="mt-0.5">
-                              <span
-                                className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                  expense.status === 'paid'
-                                    ? 'bg-[#1B47DB]/12 text-[#1B47DB]'
-                                    : 'bg-[#B26552]/14 text-[#B26552]'
-                                }`}
-                              >
-                                {expense.status === 'paid' ? 'Paid' : 'Remaining'}
-                              </span>
-                            </dd>
-                          </div>
-                        )}
+                        <div>
+                          <dt className="text-[#232E32]/55">Dues</dt>
+                          <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
+                            {currencyFormatter.format(expense.dues)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">Status</dt>
+                          <dd className="mt-0.5">
+                            <span
+                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                expense.status === 'paid'
+                                  ? 'bg-[#1B47DB]/12 text-[#1B47DB]'
+                                  : 'bg-[#B26552]/14 text-[#B26552]'
+                              }`}
+                            >
+                              {expense.status === 'paid' ? 'Paid' : 'Remaining'}
+                            </span>
+                          </dd>
+                        </div>
                       </dl>
                     </div>
                   </li>

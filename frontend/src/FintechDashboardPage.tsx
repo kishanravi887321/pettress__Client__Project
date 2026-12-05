@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Filter,
   Plus,
   TrendingUp,
@@ -29,13 +28,6 @@ import {
 import { formatDate } from './dates'
 import type { NewSaleEntry, SaleCategory, SaleEntry } from './sales'
 import { createSale, listExpenses, listSales } from './services/commerce.api'
-
-const timeframeMultipliers: Record<TimeframeKey, number> = {
-  '7D': 0.28,
-  '30D': 1,
-  '90D': 2.65,
-  '12M': 9.8,
-}
 
 const categoryLabels: Record<Exclude<ChannelFilter, 'all'>, string> = {
   rail: 'Rail & PNR',
@@ -68,6 +60,25 @@ function getLocalDateValue() {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+function getTimeframeStartDate(timeframe: TimeframeKey) {
+  const date = new Date()
+  date.setHours(0, 0, 0, 0)
+
+  if (timeframe === '7D') {
+    date.setDate(date.getDate() - 6)
+  } else if (timeframe === '30D') {
+    date.setDate(date.getDate() - 29)
+  } else if (timeframe === '90D') {
+    date.setDate(date.getDate() - 89)
+  } else {
+    date.setFullYear(date.getFullYear() - 1)
+  }
+
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
 function FintechDashboardPage() {
   const [searchParams] = useSearchParams()
   const [timeframe, setTimeframe] = useState<TimeframeKey>('30D')
@@ -86,6 +97,7 @@ function FintechDashboardPage() {
   const [agentLoadError, setAgentLoadError] = useState('')
   const [salesLoadError, setSalesLoadError] = useState('')
   const [expensesLoadError, setExpensesLoadError] = useState('')
+  const [isLiveDataLoading, setIsLiveDataLoading] = useState(true)
   const [isQuickSaving, setIsQuickSaving] = useState(false)
 
   // Quick Entry modal state
@@ -99,53 +111,48 @@ function FintechDashboardPage() {
 
   useEffect(() => {
     let isMounted = true
-    listAgents()
-      .then((loadedAgents) => {
-        if (isMounted) {
-          setAgents(loadedAgents)
-        }
-      })
-      .catch((error: unknown) => {
-        if (isMounted) {
-          setAgentLoadError(
-            error instanceof Error ? error.message : 'Unable to load agent records.',
-          )
-        }
-      })
+    async function loadLiveData() {
+      const [agentsResult, salesResult, expensesResult] = await Promise.allSettled([
+        listAgents(),
+        listSales(),
+        listExpenses(),
+      ])
 
-    return () => {
-      isMounted = false
+      if (!isMounted) return
+
+      if (agentsResult.status === 'fulfilled') {
+        setAgents(agentsResult.value)
+      } else {
+        setAgentLoadError(
+          agentsResult.reason instanceof Error
+            ? agentsResult.reason.message
+            : 'Unable to load agent records.',
+        )
+      }
+
+      if (salesResult.status === 'fulfilled') {
+        setSales(salesResult.value)
+      } else {
+        setSalesLoadError(
+          salesResult.reason instanceof Error
+            ? salesResult.reason.message
+            : 'Unable to load sales.',
+        )
+      }
+
+      if (expensesResult.status === 'fulfilled') {
+        setExpenses(expensesResult.value)
+      } else {
+        setExpensesLoadError(
+          expensesResult.reason instanceof Error
+            ? expensesResult.reason.message
+            : 'Unable to load expenses.',
+        )
+      }
+      setIsLiveDataLoading(false)
     }
-  }, [])
 
-  useEffect(() => {
-    let isMounted = true
-    listSales()
-      .then((loadedSales) => {
-        if (isMounted) {
-          setSales(loadedSales)
-        }
-      })
-      .catch((error: unknown) => {
-        if (isMounted) {
-          setSalesLoadError(
-            error instanceof Error ? error.message : 'Unable to load sales.',
-          )
-        }
-      })
-    listExpenses()
-      .then((loadedExpenses) => {
-        if (isMounted) {
-          setExpenses(loadedExpenses)
-        }
-      })
-      .catch((error: unknown) => {
-        if (isMounted) {
-          setExpensesLoadError(
-            error instanceof Error ? error.message : 'Unable to load expenses.',
-          )
-        }
-      })
+    void loadLiveData()
 
     return () => {
       isMounted = false
@@ -161,11 +168,21 @@ function FintechDashboardPage() {
     return buildCombinedTransactions(agents, sales, expenses)
   }, [agents, sales, expenses])
 
+  const periodTransactions = useMemo(() => {
+    const startDate = getTimeframeStartDate(timeframe)
+    const endDate = getLocalDateValue()
+
+    return allTransactions.filter((transaction) =>
+      transaction.date >= startDate
+      && transaction.date <= endDate
+      && (channel === 'all' || transaction.category === channel),
+    )
+  }, [allTransactions, timeframe, channel])
+
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    return allTransactions
+    return periodTransactions
       .filter((txn) => {
-        if (channel !== 'all' && txn.category !== channel) return false
         if (statusFilter !== 'all' && txn.status !== statusFilter) return false
         if (methodFilter !== 'all' && txn.method !== methodFilter) return false
         if (q) {
@@ -183,8 +200,7 @@ function FintechDashboardPage() {
         return sortDir === 'desc' ? -cmp : cmp
       })
   }, [
-    allTransactions,
-    channel,
+    periodTransactions,
     statusFilter,
     methodFilter,
     searchQuery,
@@ -201,43 +217,21 @@ function FintechDashboardPage() {
   )
 
   const kpiSummary = useMemo(() => {
-    const mult = timeframeMultipliers[timeframe]
-    const channelTransactions = allTransactions.filter(
-      (transaction) => channel === 'all' || transaction.category === channel,
-    )
-    const liveInflow = allTransactions
-      .filter((t) => t.source !== 'demo' && t.type === 'inflow')
-      .reduce((s, t) => s + t.amount, 0)
-    const liveDues = allTransactions
-      .filter((t) => t.dues > 0)
-      .reduce((s, t) => s + t.dues, 0)
-
-    const channelScale =
-      channel === 'all'
-        ? 1
-        : channel === 'rail'
-          ? 0.44
-          : channel === 'software'
-            ? 0.26
-            : channel === 'vps'
-              ? 0.18
-              : 0.12
-
-    const grossRevenue = Math.round(1842650 * mult * channelScale + liveInflow)
-    const netProfit = Math.round(grossRevenue * 0.284)
-    const pendingDues = Math.round(
-      98500 * Math.min(mult, 2.5) * channelScale + liveDues,
-    )
-    const totalExpenses = Math.round(
-      channelTransactions
-        .filter((transaction) => transaction.type === 'outflow')
-        .reduce((sum, transaction) => sum + transaction.amount, 0) * mult,
-    )
-    const totalSales = Math.round(
-      channelTransactions
-        .filter((transaction) => transaction.type === 'inflow' && transaction.category !== 'rail')
-        .reduce((sum, transaction) => sum + transaction.amount, 0) * mult,
-    )
+    const grossRevenue = periodTransactions
+      .filter((transaction) => transaction.type === 'inflow')
+      .reduce((sum, transaction) => sum + transaction.amount, 0)
+    const totalExpenses = periodTransactions
+      .filter((transaction) => transaction.type === 'outflow')
+      .reduce((sum, transaction) => sum + transaction.amount, 0)
+    const totalSales = periodTransactions
+      .filter((transaction) => transaction.type === 'inflow' && transaction.category !== 'rail')
+      .reduce((sum, transaction) => sum + transaction.amount, 0)
+    const paidRailProfit = periodTransactions
+      .filter((transaction) => transaction.category === 'rail')
+      .reduce((sum, transaction) => sum + (transaction.profit ?? 0), 0)
+    const netProfit = paidRailProfit + totalSales - totalExpenses
+    const pendingDues = periodTransactions
+      .reduce((sum, transaction) => sum + transaction.dues, 0)
 
     return {
       grossRevenue,
@@ -245,9 +239,9 @@ function FintechDashboardPage() {
       pendingDues,
       totalExpenses,
       totalSales,
-      dueCount: allTransactions.filter((t) => t.status === 'remaining').length,
+      dueCount: periodTransactions.filter((transaction) => transaction.dues > 0).length,
     }
-  }, [timeframe, channel, allTransactions])
+  }, [periodTransactions])
 
   function toggleSort(field: 'date' | 'amount') {
     if (sortField === field) {
@@ -418,7 +412,10 @@ function FintechDashboardPage() {
                 <button
                   key={tf}
                   type="button"
-                  onClick={() => setTimeframe(tf)}
+                  onClick={() => {
+                    setTimeframe(tf)
+                    setCurrentPage(1)
+                  }}
                   className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
                     timeframe === tf
                       ? 'bg-white text-[#1B47DB] shadow-sm'
@@ -452,18 +449,16 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight tabular-nums sm:text-[34px]">
-                {formatCompactCurrency(kpiSummary.grossRevenue)}
+                {isLiveDataLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.grossRevenue)}
               </p>
               <p className="mt-0.5 text-xs text-white/75 tabular-nums">
-                {formatCurrency(kpiSummary.grossRevenue)} total booking value
+                {isLiveDataLoading
+                  ? 'Loading your account records'
+                  : `${formatCurrency(kpiSummary.grossRevenue)} bookings and product sales`}
               </p>
             </div>
             <div className="mt-4 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#94B5E3]">
-                <TrendingUp className="h-3 w-3" />
-                +14.8%
-              </span>
-              <span className="text-xs text-white/75">vs previous period</span>
+              <span className="text-xs text-white/75">Live records · selected period</span>
             </div>
           </article>
 
@@ -482,7 +477,7 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {formatCompactCurrency(kpiSummary.totalSales)}
+                {isLiveDataLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.totalSales)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55">
                 Software, VPS, and IP sales
@@ -509,7 +504,7 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {formatCompactCurrency(kpiSummary.totalExpenses)}
+                {isLiveDataLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.totalExpenses)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55">
                 Recorded expense entries
@@ -540,19 +535,14 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {formatCompactCurrency(kpiSummary.netProfit)}
+                {isLiveDataLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.netProfit)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                Sample profit data
+                Paid rail profit + sales − expenses
               </p>
             </div>
-            <div className="mt-4 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#94B5E3]/28 px-2.5 py-0.5 text-[11px] font-semibold text-[#1B47DB]">
-                +9.4%
-              </span>
-              <span className="text-xs text-[#232E32]/55">
-                Expanded from last month
-              </span>
+            <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
+              Calculated from live records
             </div>
           </article>
 
@@ -575,20 +565,14 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {formatCompactCurrency(kpiSummary.pendingDues)}
+                {isLiveDataLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.pendingDues)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                {kpiSummary.dueCount} records with payments due
+                {isLiveDataLoading ? 'Loading records' : `${kpiSummary.dueCount} records with outstanding balances`}
               </p>
             </div>
-            <div className="mt-4 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#B26552]/14 px-2.5 py-0.5 text-[11px] font-semibold text-[#B26552]">
-                <Clock className="h-3 w-3" />
-                Follow-up
-              </span>
-              <span className="text-xs text-[#232E32]/55">
-                Average payment follow-up: 1.8 days
-              </span>
+            <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
+              Bookings, sales, and expenses
             </div>
           </article>
         </section>
@@ -651,6 +635,7 @@ function FintechDashboardPage() {
                 <option value="Bank transfer">Bank transfer</option>
                 <option value="Card">Card</option>
                 <option value="Cash">Cash</option>
+                <option value="Not recorded">Not recorded</option>
               </select>
             </div>
           </div>
@@ -688,7 +673,16 @@ function FintechDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#232E32]/6 text-sm">
-                {paginatedTransactions.length > 0 ? (
+                {isLiveDataLoading ? (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="py-10 text-center text-sm text-[#232E32]/55"
+                    >
+                      Loading live records...
+                    </td>
+                  </tr>
+                ) : paginatedTransactions.length > 0 ? (
                   paginatedTransactions.map((txn) => (
                     <tr
                       key={txn.id}

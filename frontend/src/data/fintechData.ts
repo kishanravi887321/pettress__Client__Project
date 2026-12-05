@@ -65,9 +65,10 @@ export type FintechTransaction = {
   amount: number
   paidAmount: number
   dues: number
-  method: 'UPI' | 'Bank transfer' | 'Card' | 'Cash' | 'Other'
+  method: 'UPI' | 'Bank transfer' | 'Card' | 'Cash' | 'Other' | 'Not recorded'
   status: TransactionStatus
   source: 'demo' | 'agent' | 'sale' | 'expense'
+  profit?: number | null
 }
 
 export const inrFormatter = new Intl.NumberFormat('en-IN', {
@@ -430,6 +431,7 @@ export function buildCombinedTransactions(
         dues: rec.remainingDues,
         method: rec.paymentMethod,
         status: rec.paymentStatus,
+        profit: rec.paymentStatus === 'paid' ? rec.profit : 0,
         source: 'agent',
       })
     }
@@ -451,8 +453,9 @@ export function buildCombinedTransactions(
       amount: sale.totalAmount,
       paidAmount: sale.paidAmount,
       dues,
-      method: 'UPI',
+      method: 'Not recorded',
       status: dues > 0 ? 'remaining' : 'paid',
+      profit: null,
       source: 'sale',
     })
   }
@@ -473,13 +476,14 @@ export function buildCombinedTransactions(
       amount: exp.totalAmount,
       paidAmount: exp.paidAmount,
       dues,
-      method: 'Bank transfer',
+      method: 'Not recorded',
       status: dues > 0 ? 'remaining' : 'paid',
+      profit: null,
       source: 'expense',
     })
   }
 
-  return [...combined, ...baseDemoTransactions].sort((a, b) =>
+  return combined.sort((a, b) =>
     b.date.localeCompare(a.date),
   )
 }

@@ -17,10 +17,26 @@ type BookingSummary = {
   journeyDate: string
   travelClass: string
   bookingQuota: string
+  phoneNumber: string
+  premiumBudget: string
   passengers: Passenger[]
 }
 
 const maximumPassengers = 6
+const tatkalMaximumPassengers = 4
+const premiumBudgetOptions = [
+  { value: '1000', label: 'Up to ₹1,000 per passenger' },
+  { value: '2500', label: 'Up to ₹2,500 per passenger' },
+  { value: '5000', label: 'Up to ₹5,000 per passenger' },
+  { value: '10000', label: 'Up to ₹10,000 per passenger' },
+  { value: 'no-limit', label: 'No budget limit' },
+]
+
+const bookingQuotaLabels: Record<string, string> = {
+  normal: 'Normal (General quota)',
+  tatkal: 'Tatkal',
+  'premium-tatkal': 'Premium Tatkal',
+}
 
 function getLocalDateValue() {
   const date = new Date()
@@ -47,9 +63,33 @@ function BookingPage() {
   const [journeyDate, setJourneyDate] = useState(getLocalDateValue)
   const [travelClass, setTravelClass] = useState('Sleeper')
   const [bookingQuota, setBookingQuota] = useState('normal')
+  const [phoneNumber, setPhoneNumber] = useState('')
+  const [premiumBudget, setPremiumBudget] = useState('')
   const [passengers, setPassengers] = useState([createPassenger(1)])
   const [notice, setNotice] = useState('')
   const [summary, setSummary] = useState<BookingSummary | null>(null)
+  const passengerLimit = bookingQuota === 'normal'
+    ? maximumPassengers
+    : tatkalMaximumPassengers
+
+  function handleBookingQuotaChange(nextQuota: string) {
+    setBookingQuota(nextQuota)
+    setSummary(null)
+    setNotice('')
+
+    if (nextQuota !== 'premium-tatkal') {
+      setPremiumBudget('')
+    }
+
+    const nextPassengerLimit = nextQuota === 'normal'
+      ? maximumPassengers
+      : tatkalMaximumPassengers
+    if (passengers.length > nextPassengerLimit) {
+      setNotice(
+        `${bookingQuotaLabels[nextQuota]} allows up to ${nextPassengerLimit} passengers. Remove ${passengers.length - nextPassengerLimit} passenger(s) to continue.`,
+      )
+    }
+  }
 
   function updatePassenger<K extends keyof Passenger>(
     id: number,
@@ -66,7 +106,7 @@ function BookingPage() {
 
   function addPassenger() {
     setPassengers((currentPassengers) => {
-      if (currentPassengers.length >= maximumPassengers) {
+      if (currentPassengers.length >= passengerLimit) {
         return currentPassengers
       }
 
@@ -88,6 +128,14 @@ function BookingPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
+    if (passengers.length > passengerLimit) {
+      setNotice(
+        `${bookingQuotaLabels[bookingQuota]} allows up to ${passengerLimit} passengers. Remove ${passengers.length - passengerLimit} passenger(s) to continue.`,
+      )
+      setSummary(null)
+      return
+    }
+
     if (from.trim().toLocaleLowerCase() === to.trim().toLocaleLowerCase()) {
       setNotice('Choose different departure and destination locations.')
       setSummary(null)
@@ -100,7 +148,9 @@ function BookingPage() {
       to: to.trim(),
       journeyDate,
       travelClass,
-      bookingQuota,
+      bookingQuota: bookingQuotaLabels[bookingQuota],
+      phoneNumber: phoneNumber.trim(),
+      premiumBudget,
       passengers: passengers.map((passenger) => ({
         ...passenger,
         name: passenger.name.trim(),
@@ -216,16 +266,55 @@ function BookingPage() {
                   <span>Booking quota</span>
                   <select
                     name="bookingQuota"
-                    onChange={(event) => {
-                      setBookingQuota(event.target.value)
-                      setSummary(null)
-                    }}
+                    onChange={(event) => handleBookingQuotaChange(event.target.value)}
                     value={bookingQuota}
                   >
                     <option value="normal">Normal (General quota)</option>
                     <option value="tatkal">Tatkal</option>
+                    <option value="premium-tatkal">Premium Tatkal</option>
                   </select>
                 </label>
+                <label className="booking-field">
+                  <span>Contact phone</span>
+                  <input
+                    autoComplete="tel"
+                    inputMode="tel"
+                    maxLength={20}
+                    name="phoneNumber"
+                    onChange={(event) => {
+                      setPhoneNumber(event.target.value)
+                      setSummary(null)
+                    }}
+                    pattern="[0-9()+ -]{7,20}"
+                    placeholder="+91 98765 43210"
+                    required
+                    title="Enter a phone number with 7 to 20 digits, spaces, or phone symbols."
+                    type="tel"
+                    value={phoneNumber}
+                  />
+                </label>
+                {bookingQuota === 'premium-tatkal' && (
+                  <label className="booking-field premium-budget-field">
+                    <span>Maximum budget per passenger</span>
+                    <select
+                      name="premiumBudget"
+                      onChange={(event) => {
+                        setPremiumBudget(event.target.value)
+                        setSummary(null)
+                      }}
+                      required
+                      value={premiumBudget}
+                    >
+                      <option disabled value="">Select a budget</option>
+                      {premiumBudgetOptions.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                    <span className="field-hint">
+                      Your budget limit, not a live fare quote. Premium Tatkal fares can change dynamically.
+                    </span>
+                  </label>
+                )}
               </div>
             </div>
           </section>
@@ -235,10 +324,17 @@ function BookingPage() {
               <span className="section-step">02</span>
               <div>
                 <h2 id="passenger-heading">Passenger details</h2>
-                <p>Add the details and preferences for each passenger.</p>
+                <p>
+                  Add details for up to {passengerLimit} passenger{passengerLimit === 1 ? '' : 's'}.
+                </p>
               </div>
-              <span className="passenger-count">{passengers.length} of {maximumPassengers}</span>
+              <span className="passenger-count">{passengers.length} of {passengerLimit}</span>
             </div>
+            {passengers.length > passengerLimit && (
+              <p className="passenger-limit-warning">
+                Remove {passengers.length - passengerLimit} passenger(s) to meet this quota limit.
+              </p>
+            )}
 
             <div className="passenger-list">
               {passengers.map((passenger, index) => (
@@ -337,7 +433,7 @@ function BookingPage() {
 
             <button
               className="add-passenger-button"
-              disabled={passengers.length >= maximumPassengers}
+              disabled={passengers.length >= passengerLimit}
               onClick={addPassenger}
               type="button"
             >
@@ -374,8 +470,16 @@ function BookingPage() {
             </div>
             <div className="summary-options">
               <span>{summary.travelClass}</span>
-              <span>{summary.bookingQuota === 'normal' ? 'Normal (General quota)' : 'Tatkal'}</span>
+              <span>{summary.bookingQuota}</span>
+              {summary.premiumBudget && (
+                <span>
+                  {summary.premiumBudget === 'no-limit'
+                    ? 'No budget limit'
+                    : `Budget: up to ₹${Number(summary.premiumBudget).toLocaleString('en-IN')} per passenger`}
+                </span>
+              )}
             </div>
+            <p className="summary-contact">Contact phone: {summary.phoneNumber}</p>
             <div className="summary-passengers">
               {summary.passengers.map((passenger, index) => (
                 <div className="summary-passenger" key={passenger.id}>

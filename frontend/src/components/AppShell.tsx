@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { loadAgents } from '../agents'
+import { logoutFromBackend } from '../services/auth.api'
 
 const userEmailKey = 'train-info-user-email'
 
@@ -81,6 +82,7 @@ function AppShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [localSearch, setLocalSearch] = useState('')
+  const [signOutError, setSignOutError] = useState('')
   const [activeWorkspace, setActiveWorkspace] = useState<string>(
     workspaces[0].id,
   )
@@ -120,7 +122,15 @@ function AppShell({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
-  function handleSignOut() {
+  async function handleSignOut() {
+    setSignOutError('')
+    try {
+      await logoutFromBackend()
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Sign out failed.')
+      return
+    }
+
     sessionStorage.removeItem(userEmailKey)
     navigate('/login')
   }
@@ -350,6 +360,11 @@ function AppShell({
           <LogOut className="h-4 w-4 shrink-0" />
           {!collapsed && <span>Sign out</span>}
         </button>
+        {signOutError && (
+          <p aria-live="polite" className="px-2 text-xs text-red-600" role="alert">
+            {signOutError}
+          </p>
+        )}
 
         {/* Desktop Rail Collapse Toggle (GCP style) */}
         <button

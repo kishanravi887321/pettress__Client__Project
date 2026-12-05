@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { logoutFromBackend } from './services/auth.api'
 
 const userEmailKey = 'train-info-user-email'
 
@@ -18,6 +20,7 @@ function getActiveProductCategory(pathname: string): ProductCategory | null {
 }
 
 function AgentHeader() {
+  const [signOutError, setSignOutError] = useState('')
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const email = sessionStorage.getItem(userEmailKey) ?? ''
@@ -25,7 +28,15 @@ function AgentHeader() {
   const isAgentsActive = pathname === '/dashboard' || pathname.startsWith('/agents/')
   const activeProductCategory = getActiveProductCategory(pathname)
 
-  function handleSignOut() {
+  async function handleSignOut() {
+    setSignOutError('')
+    try {
+      await logoutFromBackend()
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Sign out failed.')
+      return
+    }
+
     sessionStorage.removeItem(userEmailKey)
     navigate('/login')
   }
@@ -122,6 +133,11 @@ function AgentHeader() {
           </svg>
           Sign out
         </button>
+        {signOutError && (
+          <p aria-live="polite" className="text-xs text-red-200" role="alert">
+            {signOutError}
+          </p>
+        )}
       </div>
     </aside>
   )

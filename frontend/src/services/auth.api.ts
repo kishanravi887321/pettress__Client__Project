@@ -7,23 +7,30 @@ export type GoogleUser = {
   profileUrl: string | null
 }
 
-type GoogleLoginSuccess = {
+type AuthResponse = {
   data: {
     user: GoogleUser
+    accessToken: string
+    accessTokenExpiresAt: string
   }
 }
+
+let accessToken: string | null = null
+let refreshPromise: Promise<string> | null = null
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function isGoogleLoginSuccess(value: unknown): value is GoogleLoginSuccess {
+function isAuthResponse(value: unknown): value is AuthResponse {
   if (!isRecord(value) || !isRecord(value.data) || !isRecord(value.data.user)) {
     return false
   }
 
   return (
     typeof value.data.user.email === 'string'
+    && typeof value.data.accessToken === 'string'
+    && typeof value.data.accessTokenExpiresAt === 'string'
     && (
       typeof value.data.user.profileUrl === 'string'
       || value.data.user.profileUrl === null
@@ -31,13 +38,7 @@ function isGoogleLoginSuccess(value: unknown): value is GoogleLoginSuccess {
   )
 }
 
-export async function loginUpdateByGoogle(credential: string): Promise<GoogleUser> {
-  const response = await fetch(`${apiBaseUrl}/auth/google`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ credential }),
-  })
-
+async function parseAuthResponse(response: Response): Promise<AuthResponse> {
   let payload: unknown
   try {
     payload = await response.json()
@@ -50,13 +51,72 @@ export async function loginUpdateByGoogle(credential: string): Promise<GoogleUse
       && isRecord(payload.error)
       && typeof payload.error.message === 'string'
       ? payload.error.message
-      : 'Google sign-in failed.'
+      : 'Authentication failed.'
     throw new Error(message)
   }
 
-  if (!isGoogleLoginSuccess(payload)) {
-    throw new Error('The server returned an invalid sign-in response.')
+  if (!isAuthResponse(payload)) {
+    throw new Error('The server returned an invalid authentication response.')
   }
 
-  return payload.data.user
+  return payload
+}
+
+export async function loginUpdateByGoogle(credential: string): Promise<GoogleUser> {
+  const response = await fetch(`${apiBaseUrl}/auth/google`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ credential }),
+  })
+  const result = await parseAuthResponse(response)
+  accessToken = result.data.accessToken
+  return result.data.user
+}
+
+export function refreshAccessToken(): Promise<string> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const response = await fetch(`${apiBaseUrl}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+        })
+        const result = await parseAuthResponse(response)
+        accessToken = result.data.accessToken
+        return accessToken
+      } catch (error) {
+        accessToken = null
+        throw error
+      } finally {
+        refreshPromise = null
+      }
+    })()
+  }
+
+  return refreshPromise
+}
+
+export async function logoutFromBackend(): Promise<void> {
+  try {
+    const response = await fetch(`${apiBaseUrl}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+    })
+    if (!response.ok) {
+      const payload: unknown = await response.json().catch(() => null)
+      const message = isRecord(payload)
+        && isRecord(payload.error)
+        && typeof payload.error.message === 'string'
+        ? payload.error.message
+        : 'Sign out failed.'
+      throw new Error(message)
+    }
+  } finally {
+    accessToken = null
+  }
+}
+
+export function getAccessToken(): string | null {
+  return accessToken
 }

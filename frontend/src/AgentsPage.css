@@ -1114,6 +1114,17 @@
   font-size: 11px;
 }
 
+.expense-entry-date-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.expense-entry-date-range time {
+  color: #8290a0;
+  font-size: 11px;
+}
+
 .expense-entry-values {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

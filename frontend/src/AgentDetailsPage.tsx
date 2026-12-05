@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import AgentHeader from './AgentHeader'
+import { formatDate } from './dates'
 import {
   loadAgents,
   saveAgents,
@@ -68,13 +69,6 @@ function createEmptyRecordForm(): RecordForm {
     paymentMethod: 'UPI',
     paymentStatus: 'remaining',
   }
-}
-
-function formatJourneyDate(value: string) {
-  const date = new Date(`${value}T12:00:00`)
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 function formatAmount(value: number) {
@@ -258,9 +252,10 @@ function AgentDetailsPage() {
 
                   <div className="record-form-grid">
                     <div className="record-input-field">
-                      <label htmlFor="recordJourneyDate">Journey date</label>
+                      <label htmlFor="recordJourneyDate">Journey date (DD/MM/YY)</label>
                       <input
                         id="recordJourneyDate"
+                        lang="en-IN"
                         onChange={(event) => updateRecordForm('journeyDate', event.target.value)}
                         required
                         type="date"
@@ -414,7 +409,7 @@ function AgentDetailsPage() {
                         <span>{record.to}</span>
                       </div>
                       <div className="record-card-meta">
-                        <time dateTime={record.journeyDate}>{formatJourneyDate(record.journeyDate)}</time>
+                        <time dateTime={record.journeyDate}>{formatDate(record.journeyDate)}</time>
                         <span>{record.passengerCount} {record.passengerCount === 1 ? 'passenger' : 'passengers'}</span>
                         <span className="record-quota">{record.quota}</span>
                         <span>{record.paymentMethod}</span>

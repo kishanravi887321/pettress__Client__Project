@@ -256,7 +256,12 @@ function AgentDetailsPage() {
                       <label htmlFor="recordPaymentMethod">Payment method</label>
                       <select
                         id="recordPaymentMethod"
-                        onChange={(event) => updateRecordForm('paymentMethod', event.target.value as PaymentMethod)}
+                        onChange={(event) => {
+                          const method = paymentMethods.find((value) => value === event.target.value)
+                          if (method) {
+                            updateRecordForm('paymentMethod', method)
+                          }
+                        }}
                         value={recordForm.paymentMethod}
                       >
                         {paymentMethods.map((method) => (
@@ -268,7 +273,12 @@ function AgentDetailsPage() {
                       <label htmlFor="recordPaymentStatus">Payment status</label>
                       <select
                         id="recordPaymentStatus"
-                        onChange={(event) => updateRecordForm('paymentStatus', event.target.value as PaymentStatus)}
+                        onChange={(event) => {
+                          const status = event.target.value
+                          if (status === 'advance' || status === 'remaining') {
+                            updateRecordForm('paymentStatus', status)
+                          }
+                        }}
                         value={recordForm.paymentStatus}
                       >
                         <option value="advance">Advance</option>

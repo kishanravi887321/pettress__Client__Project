@@ -54,6 +54,11 @@ without journey records. Journey pages use
 records. Add or edit a single journey with `POST /api/v1/agents/:agentId/records`
 or `PUT /api/v1/agents/:agentId/records/:recordId`; these routes preserve
 records outside the current page.
+The older `GET /api/v1/agents` response still includes every journey for the
+combined transaction dashboard.
+Journey records remain embedded in agent documents, so pagination limits API
+responses but does not remove MongoDB's per-document size limit. Move journeys
+to a separately indexed collection if an agent can accumulate a large history.
 
 Sales and expenses are available through authenticated `GET` and `POST`
 requests to `/api/v1/sales` and `/api/v1/expenses`; update a record with

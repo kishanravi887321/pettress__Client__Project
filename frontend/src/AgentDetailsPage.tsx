@@ -110,18 +110,22 @@ function getPaymentStatusLabel(status: AgentRecord['paymentStatus']) {
 
 function AgentDetailsPage() {
   const { agentId } = useParams()
-  const [agent, setAgent] = useState<AgentSummary | null>(null)
+  const [savedAgent, setSavedAgent] = useState<AgentSummary | null>(null)
   const [records, setRecords] = useState<AgentRecord[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [isRecordsLoading, setIsRecordsLoading] = useState(true)
+  const [loadedAgentId, setLoadedAgentId] = useState<string | null>(null)
+  const [loadedRecordsKey, setLoadedRecordsKey] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
-  const totalDues = agent?.totalDues ?? 0
-  const totalProfit = agent?.totalProfit ?? 0
   const [recordPage, setRecordPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [totalFilteredRecords, setTotalFilteredRecords] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   const [quotaFilter, setQuotaFilter] = useState<'all' | JourneyQuota>('all')
+  const agent = savedAgent?.id === agentId ? savedAgent : null
+  const isLoading = Boolean(agentId) && loadedAgentId !== agentId
+  const recordsQueryKey = `${agentId ?? ''}:${recordPage}:${quotaFilter}`
+  const isRecordsLoading = Boolean(agentId) && loadedRecordsKey !== recordsQueryKey
+  const totalDues = agent?.totalDues ?? 0
+  const totalProfit = agent?.totalProfit ?? 0
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null)
   const [isRecordFormOpen, setIsRecordFormOpen] = useState(false)
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null)
@@ -130,16 +134,13 @@ function AgentDetailsPage() {
   useEffect(() => {
     let isMounted = true
     if (!agentId) {
-      setNotice('Agent ID is required.')
-      setIsLoading(false)
       return
     }
 
-    setIsLoading(true)
     getAgentSummary(agentId)
       .then((loadedAgent) => {
         if (isMounted) {
-          setAgent(loadedAgent)
+          setSavedAgent(loadedAgent)
         }
       })
       .catch((error: unknown) => {
@@ -149,7 +150,7 @@ function AgentDetailsPage() {
       })
       .finally(() => {
         if (isMounted) {
-          setIsLoading(false)
+          setLoadedAgentId(agentId)
         }
       })
 
@@ -161,11 +162,10 @@ function AgentDetailsPage() {
   useEffect(() => {
     let isMounted = true
     if (!agentId) {
-      setIsRecordsLoading(false)
       return
     }
 
-    setIsRecordsLoading(true)
+    const queryKey = `${agentId}:${recordPage}:${quotaFilter}`
     listAgentRecords(agentId, { page: recordPage, quota: quotaFilter })
       .then((result) => {
         if (isMounted) {
@@ -184,7 +184,7 @@ function AgentDetailsPage() {
       })
       .finally(() => {
         if (isMounted) {
-          setIsRecordsLoading(false)
+          setLoadedRecordsKey(queryKey)
         }
       })
 
@@ -308,12 +308,14 @@ function AgentDetailsPage() {
         getAgentSummary(agent.id),
         listAgentRecords(agent.id, { page: targetPage, quota: quotaFilter }),
       ])
-      setAgent(updatedAgent)
+      setSavedAgent(updatedAgent)
+      setLoadedAgentId(agent.id)
       setRecords(updatedPage.records)
       setPageSize(updatedPage.pageSize)
       setTotalFilteredRecords(updatedPage.totalRecords)
       setTotalPages(updatedPage.totalPages)
       setRecordPage(targetPage)
+      setLoadedRecordsKey(`${agent.id}:${targetPage}:${quotaFilter}`)
       closeRecordForm()
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Unable to save this journey.')

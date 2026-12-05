@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import { Phone, Plus, Receipt, X } from 'lucide-react'
+import { Pencil, Phone, Plus, Receipt, X } from 'lucide-react'
 import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
@@ -10,7 +10,11 @@ import {
   type SaleEntry,
   type SaleStatus,
 } from './sales'
-import { createSale, listSales } from './services/commerce.api'
+import {
+  createSale,
+  listSales,
+  updateSale,
+} from './services/commerce.api'
 
 const salesCategories: Record<
   SaleCategory,
@@ -74,6 +78,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
   const [dues, setDues] = useState('')
   const [status, setStatus] = useState<SaleStatus>('remaining')
   const [notice, setNotice] = useState('')
+  const [editingSaleId, setEditingSaleId] = useState<string | null>(null)
 
   useEffect(() => {
     let isMounted = true
@@ -117,6 +122,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
 
   function closeForm() {
     setIsFormOpen(false)
+    setEditingSaleId(null)
     setCustomerName('')
     setCustomerPhone('')
     setName('')
@@ -127,6 +133,33 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
     setDues('')
     setStatus('remaining')
     setNotice('')
+  }
+
+  function openNewSaleForm() {
+    closeForm()
+    setIsFormOpen(true)
+  }
+
+  function editSale(sale: SaleEntry) {
+    setEditingSaleId(sale.id)
+    setCustomerName(sale.customerName)
+    setCustomerPhone(sale.customerPhone)
+    setDate(sale.date)
+    setTotalAmount(String(sale.totalAmount))
+    setPaidAmount(String(sale.paidAmount))
+    if (sale.category === 'software') {
+      setName(sale.name)
+      setSeries('')
+      setDues(String(sale.dues))
+      setStatus('remaining')
+    } else {
+      setName('')
+      setSeries(sale.series)
+      setDues('0')
+      setStatus(sale.status)
+    }
+    setNotice('')
+    setIsFormOpen(true)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -199,8 +232,15 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
 
     setIsSaving(true)
     try {
-      const savedSale = await createSale(nextSale)
-      setSales((currentSales) => [savedSale, ...currentSales])
+      if (editingSaleId) {
+        const updatedSale = await updateSale(editingSaleId, nextSale)
+        setSales((currentSales) =>
+          currentSales.map((sale) => sale.id === updatedSale.id ? updatedSale : sale),
+        )
+      } else {
+        const savedSale = await createSale(nextSale)
+        setSales((currentSales) => [savedSale, ...currentSales])
+      }
       closeForm()
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Unable to save this sale.')
@@ -255,9 +295,13 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
             <button
               aria-expanded={isFormOpen}
               onClick={() => {
-                setIsFormOpen((isOpen) => !isOpen)
-                setNotice('')
+                if (isFormOpen) {
+                  closeForm()
+                } else {
+                  openNewSaleForm()
+                }
               }}
+              disabled={isSaving}
               type="button"
               className="inline-flex items-center gap-2 rounded-full bg-[#1B47DB] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1539B5]"
             >
@@ -280,6 +324,20 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
               onSubmit={handleSubmit}
               className="mt-5 rounded-2xl border border-[#1B47DB]/18 bg-[#EBEBEC]/35 p-5"
             >
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-base font-bold text-[#232E32]">
+                  {editingSaleId ? 'Update sale' : 'Add sale'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={closeForm}
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-3 py-1 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Cancel
+                </button>
+              </div>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="flex flex-col gap-1.5">
                   <label
@@ -536,6 +594,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                 <button
                   type="button"
                   onClick={closeForm}
+                  disabled={isSaving}
                   className="rounded-full border border-[#232E32]/15 bg-white px-4 py-2 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC]"
                 >
                   Cancel
@@ -545,7 +604,11 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                   disabled={isSaving}
                   className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
                 >
-                  {isSaving ? 'Saving...' : 'Save sale'}
+                  {isSaving
+                    ? 'Saving...'
+                    : editingSaleId
+                      ? 'Update sale'
+                      : 'Save sale'}
                 </button>
               </div>
             </form>
@@ -597,6 +660,15 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                           {formatDate(sale.date)} → {formatDate(saleEndDate)}
                         </p>
                       </div>
+                      <button
+                        type="button"
+                        aria-label={`Edit sale for ${sale.customerName}`}
+                        onClick={() => editSale(sale)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-3 py-1.5 text-xs font-semibold text-[#232E32] hover:border-[#1B47DB] hover:text-[#1B47DB]"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Edit
+                      </button>
                     </div>
 
                     <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-[#232E32]/8 pt-3 text-xs">

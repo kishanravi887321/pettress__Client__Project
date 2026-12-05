@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import { Plus, Wallet, X } from 'lucide-react'
+import { Pencil, Plus, Wallet, X } from 'lucide-react'
 import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
@@ -10,7 +10,11 @@ import {
   type ExpenseEntry,
   type ExpenseStatus,
 } from './expenses'
-import { createExpense, listExpenses } from './services/commerce.api'
+import {
+  createExpense,
+  listExpenses,
+  updateExpense,
+} from './services/commerce.api'
 
 const expenseCategories: Record<
   ExpenseCategory,
@@ -73,6 +77,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const [dues, setDues] = useState('')
   const [status, setStatus] = useState<ExpenseStatus>('remaining')
   const [notice, setNotice] = useState('')
+  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)
 
   useEffect(() => {
     let isMounted = true
@@ -116,6 +121,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
 
   function closeForm() {
     setIsFormOpen(false)
+    setEditingExpenseId(null)
     setDate(getLocalDateValue())
     setName('')
     setSeries('')
@@ -124,6 +130,31 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
     setDues('')
     setStatus('remaining')
     setNotice('')
+  }
+
+  function openNewExpenseForm() {
+    closeForm()
+    setIsFormOpen(true)
+  }
+
+  function editExpense(expense: ExpenseEntry) {
+    setEditingExpenseId(expense.id)
+    setDate(expense.date)
+    setTotalAmount(String(expense.totalAmount))
+    setPaidAmount(String(expense.paidAmount))
+    if (expense.category === 'software') {
+      setName(expense.name)
+      setSeries('')
+      setDues(String(expense.dues))
+      setStatus('remaining')
+    } else {
+      setName('')
+      setSeries(expense.series)
+      setDues('0')
+      setStatus(expense.status)
+    }
+    setNotice('')
+    setIsFormOpen(true)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -179,8 +210,17 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
     }
     setIsSaving(true)
     try {
-      const savedExpense = await createExpense(nextExpense)
-      setExpenses((currentExpenses) => [savedExpense, ...currentExpenses])
+      if (editingExpenseId) {
+        const updatedExpense = await updateExpense(editingExpenseId, nextExpense)
+        setExpenses((currentExpenses) =>
+          currentExpenses.map((expense) =>
+            expense.id === updatedExpense.id ? updatedExpense : expense,
+          ),
+        )
+      } else {
+        const savedExpense = await createExpense(nextExpense)
+        setExpenses((currentExpenses) => [savedExpense, ...currentExpenses])
+      }
       closeForm()
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Unable to save this expense.')
@@ -233,9 +273,13 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
             <button
               aria-expanded={isFormOpen}
               onClick={() => {
-                setIsFormOpen((isOpen) => !isOpen)
-                setNotice('')
+                if (isFormOpen) {
+                  closeForm()
+                } else {
+                  openNewExpenseForm()
+                }
               }}
+              disabled={isSaving}
               type="button"
               className="inline-flex items-center gap-2 rounded-full bg-[#1B47DB] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1539B5]"
             >
@@ -258,6 +302,9 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
               onSubmit={handleSubmit}
               className="mt-5 rounded-2xl border border-[#1B47DB]/18 bg-[#EBEBEC]/35 p-5"
             >
+              <h3 className="mb-4 text-base font-bold text-[#232E32]">
+                {editingExpenseId ? 'Update expense' : 'Add expense'}
+              </h3>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {category === 'software' ? (
                   <>
@@ -475,6 +522,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                 <button
                   type="button"
                   onClick={closeForm}
+                  disabled={isSaving}
                   className="rounded-full border border-[#232E32]/15 bg-white px-4 py-2 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC]"
                 >
                   Cancel
@@ -484,7 +532,11 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                   disabled={isSaving}
                   className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
                 >
-                  {isSaving ? 'Saving...' : 'Save expense'}
+                  {isSaving
+                    ? 'Saving...'
+                    : editingExpenseId
+                      ? 'Update expense'
+                      : 'Save expense'}
                 </button>
               </div>
             </form>
@@ -519,9 +571,20 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                           ? expense.name
                           : expense.series}
                       </strong>
-                      <span className="text-[11px] font-medium text-[#232E32]/55">
-                        {formatDate(expense.date)} → {formatDate(expenseEndDate)}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-medium text-[#232E32]/55">
+                          {formatDate(expense.date)} → {formatDate(expenseEndDate)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Edit ${expense.category === 'software' ? expense.name : expense.series} expense`}
+                          onClick={() => editExpense(expense)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-3 py-1.5 text-xs font-semibold text-[#232E32] hover:border-[#1B47DB] hover:text-[#1B47DB]"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit
+                        </button>
+                      </div>
                     </div>
                     <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-[#232E32]/8 pt-3 text-xs">
                       <div>

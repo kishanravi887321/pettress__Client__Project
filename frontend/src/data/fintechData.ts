@@ -1,6 +1,6 @@
 import type { Agent } from '../agents'
-import { loadExpenses } from '../expenses'
-import { loadSales } from '../sales'
+import type { ExpenseEntry } from '../expenses'
+import type { SaleEntry } from '../sales'
 
 export type TimeframeKey = '7D' | '30D' | '90D' | '12M'
 export type ChannelFilter = 'all' | 'rail' | 'software' | 'vps' | 'ip'
@@ -408,7 +408,11 @@ export const baseDemoTransactions: FintechTransaction[] = [
   },
 ]
 
-export function buildCombinedTransactions(agents: Agent[]): FintechTransaction[] {
+export function buildCombinedTransactions(
+  agents: Agent[],
+  sales: SaleEntry[],
+  expenses: ExpenseEntry[],
+): FintechTransaction[] {
   const combined: FintechTransaction[] = []
 
   for (const agent of agents) {
@@ -431,58 +435,48 @@ export function buildCombinedTransactions(agents: Agent[]): FintechTransaction[]
     }
   }
 
-  try {
-    const sales = loadSales()
-    for (const sale of sales) {
-      const dues =
-        sale.category === 'software'
-          ? sale.dues
-          : Math.max(0, sale.totalAmount - sale.paidAmount)
-      combined.push({
-        id: `sale-${sale.id}`,
-        reference: sale.category === 'software' ? sale.name : sale.series,
-        counterparty: sale.customerName,
-        subtitle: `${sale.category.toUpperCase()} Sale · ${sale.customerPhone}`,
-        category: sale.category,
-        type: 'inflow',
-        date: sale.date,
-        amount: sale.totalAmount,
-        paidAmount: sale.paidAmount,
-        dues,
-        method: 'UPI',
-        status: dues > 0 ? 'remaining' : 'paid',
-        source: 'sale',
-      })
-    }
-  } catch {
-    // Ignore invalid browser state
+  for (const sale of sales) {
+    const dues =
+      sale.category === 'software'
+        ? sale.dues
+        : Math.max(0, sale.totalAmount - sale.paidAmount)
+    combined.push({
+      id: `sale-${sale.id}`,
+      reference: sale.category === 'software' ? sale.name : sale.series,
+      counterparty: sale.customerName,
+      subtitle: `${sale.category.toUpperCase()} Sale · ${sale.customerPhone}`,
+      category: sale.category,
+      type: 'inflow',
+      date: sale.date,
+      amount: sale.totalAmount,
+      paidAmount: sale.paidAmount,
+      dues,
+      method: 'UPI',
+      status: dues > 0 ? 'remaining' : 'paid',
+      source: 'sale',
+    })
   }
 
-  try {
-    const expenses = loadExpenses()
-    for (const exp of expenses) {
-      const dues =
-        exp.category === 'software'
-          ? exp.dues
-          : Math.max(0, exp.totalAmount - exp.paidAmount)
-      combined.push({
-        id: `exp-${exp.id}`,
-        reference: exp.category === 'software' ? exp.name : exp.series,
-        counterparty: `${exp.category.toUpperCase()} Vendor`,
-        subtitle: `Operating Expense · ${exp.category.toUpperCase()}`,
-        category: exp.category,
-        type: 'outflow',
-        date: exp.date,
-        amount: exp.totalAmount,
-        paidAmount: exp.paidAmount,
-        dues,
-        method: 'Bank transfer',
-        status: dues > 0 ? 'remaining' : 'paid',
-        source: 'expense',
-      })
-    }
-  } catch {
-    // Ignore invalid browser state
+  for (const exp of expenses) {
+    const dues =
+      exp.category === 'software'
+        ? exp.dues
+        : Math.max(0, exp.totalAmount - exp.paidAmount)
+    combined.push({
+      id: `exp-${exp.id}`,
+      reference: exp.category === 'software' ? exp.name : exp.series,
+      counterparty: `${exp.category.toUpperCase()} Vendor`,
+      subtitle: `Operating Expense · ${exp.category.toUpperCase()}`,
+      category: exp.category,
+      type: 'outflow',
+      date: exp.date,
+      amount: exp.totalAmount,
+      paidAmount: exp.paidAmount,
+      dues,
+      method: 'Bank transfer',
+      status: dues > 0 ? 'remaining' : 'paid',
+      source: 'expense',
+    })
   }
 
   return [...combined, ...baseDemoTransactions].sort((a, b) =>

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import AppShell from './components/AppShell'
 import type { Agent } from './agents'
+import type { ExpenseEntry } from './expenses'
 import { listAgents } from './services/agents.api'
 import {
   buildCombinedTransactions,
@@ -26,7 +27,8 @@ import {
   type TransactionStatus,
 } from './data/fintechData'
 import { formatDate } from './dates'
-import { loadSales, saveSales, type SaleCategory } from './sales'
+import type { NewSaleEntry, SaleCategory, SaleEntry } from './sales'
+import { createSale, listExpenses, listSales } from './services/commerce.api'
 
 const timeframeMultipliers: Record<TimeframeKey, number> = {
   '7D': 0.28,
@@ -78,9 +80,13 @@ function FintechDashboardPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [selectedTxn, setSelectedTxn] = useState<FintechTransaction | null>(null)
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false)
-  const [dataRevision, setDataRevision] = useState(0)
   const [agents, setAgents] = useState<Agent[]>([])
+  const [sales, setSales] = useState<SaleEntry[]>([])
+  const [expenses, setExpenses] = useState<ExpenseEntry[]>([])
   const [agentLoadError, setAgentLoadError] = useState('')
+  const [salesLoadError, setSalesLoadError] = useState('')
+  const [expensesLoadError, setExpensesLoadError] = useState('')
+  const [isQuickSaving, setIsQuickSaving] = useState(false)
 
   // Quick Entry modal state
   const [entryCategory, setEntryCategory] = useState<SaleCategory>('software')
@@ -112,15 +118,48 @@ function FintechDashboardPage() {
     }
   }, [])
 
+  useEffect(() => {
+    let isMounted = true
+    listSales()
+      .then((loadedSales) => {
+        if (isMounted) {
+          setSales(loadedSales)
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setSalesLoadError(
+            error instanceof Error ? error.message : 'Unable to load sales.',
+          )
+        }
+      })
+    listExpenses()
+      .then((loadedExpenses) => {
+        if (isMounted) {
+          setExpenses(loadedExpenses)
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setExpensesLoadError(
+            error instanceof Error ? error.message : 'Unable to load expenses.',
+          )
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
   function handleSearchChange(value: string) {
     setSearchQuery(value)
     setCurrentPage(1)
   }
 
   const allTransactions = useMemo(() => {
-    void dataRevision
-    return buildCombinedTransactions(agents)
-  }, [agents, dataRevision])
+    return buildCombinedTransactions(agents, sales, expenses)
+  }, [agents, sales, expenses])
 
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -219,7 +258,7 @@ function FintechDashboardPage() {
     }
   }
 
-  function handleQuickSaleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleQuickSaleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const trimmedName = entryCustomer.trim()
     const trimmedPhone = entryPhone.trim()
@@ -245,12 +284,10 @@ function FintechDashboardPage() {
     }
 
     const dues = Math.max(0, totalNum - paidNum)
-    const existing = loadSales()
     const dateStr = getLocalDateValue()
-    const nextEntry =
+    const nextEntry: NewSaleEntry =
       entryCategory === 'software'
         ? {
-            id: crypto.randomUUID(),
             category: 'software' as const,
             customerName: trimmedName,
             customerPhone: trimmedPhone,
@@ -261,7 +298,6 @@ function FintechDashboardPage() {
             dues,
           }
         : {
-            id: crypto.randomUUID(),
             category: entryCategory,
             customerName: trimmedName,
             customerPhone: trimmedPhone,
@@ -272,15 +308,22 @@ function FintechDashboardPage() {
             status: (dues > 0 ? 'remaining' : 'paid') as 'paid' | 'remaining',
           }
 
-    saveSales([nextEntry, ...existing])
-    setDataRevision((n) => n + 1)
-    setEntryCustomer('')
-    setEntryPhone('')
-    setEntryItemName('')
-    setEntryTotal('')
-    setEntryPaid('')
-    setEntryNotice('')
-    setIsQuickAddOpen(false)
+    setIsQuickSaving(true)
+    try {
+      const savedSale = await createSale(nextEntry)
+      setSales((currentSales) => [savedSale, ...currentSales])
+      setEntryCustomer('')
+      setEntryPhone('')
+      setEntryItemName('')
+      setEntryTotal('')
+      setEntryPaid('')
+      setEntryNotice('')
+      setIsQuickAddOpen(false)
+    } catch (error) {
+      setEntryNotice(error instanceof Error ? error.message : 'Unable to save this sale.')
+    } finally {
+      setIsQuickSaving(false)
+    }
   }
 
   return (
@@ -323,15 +366,18 @@ function FintechDashboardPage() {
             </div>
           </div>
 
-          {agentLoadError && (
-            <p
-              aria-live="polite"
-              role="alert"
-              className="mt-3 rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]"
-            >
-              {agentLoadError}
-            </p>
-          )}
+          {[agentLoadError, salesLoadError, expensesLoadError]
+            .filter(Boolean)
+            .map((error) => (
+              <p
+                key={error}
+                aria-live="polite"
+                role="alert"
+                className="mt-3 rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]"
+              >
+                {error}
+              </p>
+            ))}
 
           {/* Interactive Filters Strip */}
           <div className="mt-5 flex flex-col gap-3 border-t border-[#232E32]/8 pt-4 md:flex-row md:items-center md:justify-between">
@@ -1021,9 +1067,10 @@ function FintechDashboardPage() {
                 </button>
                 <button
                   type="submit"
+                  disabled={isQuickSaving}
                   className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
                 >
-                  Save Sale
+                  {isQuickSaving ? 'Saving...' : 'Save Sale'}
                 </button>
               </div>
             </form>

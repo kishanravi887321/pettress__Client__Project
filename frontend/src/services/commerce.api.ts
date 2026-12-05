@@ -138,12 +138,55 @@ async function createEntry<T>(
   return payload.data[responseKey]
 }
 
+async function updateEntry<T>(
+  path: string,
+  id: string,
+  body: NewExpenseEntry | NewSaleEntry,
+  responseKey: string,
+  isEntry: EntryGuard<T>,
+  errorFallback: string,
+): Promise<T> {
+  const response = await authenticatedApiFetch(
+    `${path}/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  )
+  const payload = await readPayload(response)
+
+  if (!response.ok) {
+    throw new Error(getErrorMessage(payload, errorFallback))
+  }
+  if (
+    !isRecord(payload)
+    || !isRecord(payload.data)
+    || !isEntry(payload.data[responseKey])
+  ) {
+    throw new Error('The server returned invalid record data.')
+  }
+
+  return payload.data[responseKey]
+}
+
 export function listSales(): Promise<SaleEntry[]> {
   return listEntries('/sales', 'sales', isSaleEntry, 'Unable to load sales.')
 }
 
 export function createSale(sale: NewSaleEntry): Promise<SaleEntry> {
   return createEntry('/sales', sale, 'sale', isSaleEntry, 'Unable to save this sale.')
+}
+
+export function updateSale(id: string, sale: NewSaleEntry): Promise<SaleEntry> {
+  return updateEntry(
+    '/sales',
+    id,
+    sale,
+    'sale',
+    isSaleEntry,
+    'Unable to update this sale.',
+  )
 }
 
 export function listExpenses(): Promise<ExpenseEntry[]> {
@@ -157,5 +200,19 @@ export function createExpense(expense: NewExpenseEntry): Promise<ExpenseEntry> {
     'expense',
     isExpenseEntry,
     'Unable to save this expense.',
+  )
+}
+
+export function updateExpense(
+  id: string,
+  expense: NewExpenseEntry,
+): Promise<ExpenseEntry> {
+  return updateEntry(
+    '/expenses',
+    id,
+    expense,
+    'expense',
+    isExpenseEntry,
+    'Unable to update this expense.',
   )
 }

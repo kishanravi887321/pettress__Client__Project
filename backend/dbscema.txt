@@ -44,8 +44,8 @@ JourneyRecord (embedded in Agent.records):
   farePrice: Number, required, >= 0
   totalAmount: Number, required, >= 0
   paymentReceived: Number, required, >= 0
-  remainingDues: Number, required, >= 0
-  profit: Number, required, >= 0
+  remainingDues: Number, calculated as totalAmount - paymentReceived, >= 0
+  profit: Number, calculated as totalAmount - farePrice, >= 0
   paymentMethod: String, required, one of:
     - "Cash"
     - "UPI"
@@ -55,6 +55,13 @@ JourneyRecord (embedded in Agent.records):
   paymentStatus: String, required, one of:
     - "paid"
     - "remaining"
+
+The journey form accepts farePrice, totalAmount, and paymentReceived as its
+financial inputs. The frontend previews remainingDues, profit, and paymentStatus;
+the API recalculates those values before saving so client-provided derived
+values are not trusted. Calculated currency values are rounded to two decimal
+places. Fare price and payment received cannot exceed the total amount, and
+paymentStatus is "paid" only when remainingDues is zero.
 
 
 2. expenses collection
@@ -142,10 +149,10 @@ Refresh sessions rotate refresh tokens and can be revoked at sign-out:
 
 Frontend-only data and derived values
 -------------------------------------
-- Agent and journey data are stored through the authenticated API in MongoDB.
-- Existing browser-local agent data is not automatically imported because it
-  has no account ownership marker.
-- Expense and sale data currently persist in browser localStorage.
+- Agent, expense, and sale data are stored through the authenticated API in
+  MongoDB.
+- Existing browser-local agent, expense, and sale records are not automatically
+  imported because they have no account ownership marker.
 - File metadata and binary content currently persist in browser IndexedDB.
 - Dashboard totals are derived from transaction data; they are not separate
   frontend models or collections.

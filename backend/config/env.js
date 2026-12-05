@@ -60,6 +60,10 @@ if (Boolean(mongodbUri) !== Boolean(databaseName)) {
   throw new Error('MONGODB_URI and DATABASE_NAME must both be configured.');
 }
 
+if (nodeEnv === 'production' && (!mongodbUri || !databaseName)) {
+  throw new Error('MONGODB_URI and DATABASE_NAME are required in production.');
+}
+
 if (!googleClientId) {
   throw new Error('GOOGLE_CLIENT_ID must be configured.');
 }

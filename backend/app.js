@@ -6,6 +6,7 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config/env.js';
+import { connectToDatabase } from './dbs/mongo.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
 import apiRoute from './routes/api.route.js';
@@ -44,6 +45,20 @@ app.use('/api', rateLimit({
     next(new AppError(429, 'Too many requests. Please try again later.'));
   },
 }));
+
+app.use(async (_req, _res, next) => {
+  if (!process.env.VERCEL) {
+    next();
+    return;
+  }
+
+  try {
+    await connectToDatabase();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 app.use('/api/v1', apiRoute);
 app.use(notFound);

@@ -17,7 +17,9 @@ npm run dev
 Set environment values in `.env` or the deployment environment. Configure
 `MONGODB_URI` and `DATABASE_NAME` for the MongoDB server and database;
 `main.js` establishes the Mongoose connection before accepting HTTP requests
-and closes it during graceful shutdown. `config/env.js` loads dotenv using the
+and closes it during graceful shutdown. When deployed as a Vercel Express
+function, the request middleware connects to MongoDB and reuses the warm
+instance's connection. `config/env.js` loads dotenv using the
 ESM import `dotenv/config` and validates configuration at startup. Set
 `CORS_ORIGIN` to a comma-separated list of allowed frontend origins. Set
 `TRUST_PROXY_HOPS` only when the service is behind a known number of trusted
@@ -63,4 +65,9 @@ to a separately indexed collection if an agent can accumulate a large history.
 Sales and expenses are available through authenticated `GET` and `POST`
 requests to `/api/v1/sales` and `/api/v1/expenses`; update a record with
 `PUT /api/v1/sales/:recordId` or `PUT /api/v1/expenses/:recordId`. Their
-documents use the same verified-email ownership scope.
+documents use the same verified-email ownership scope. The server derives dues
+and paid/remaining status from `totalAmount` and `paidAmount`; clients cannot
+override those calculated values. Use `GET /api/v1/sales/summary` and
+`GET /api/v1/expenses/summary` for MongoDB-calculated account totals. Summaries
+accept an optional `category`, or both `startDate` and `endDate` in `YYYY-MM-DD`
+format.

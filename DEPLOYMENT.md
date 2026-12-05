@@ -17,12 +17,13 @@ Set each project's Root Directory to the corresponding subfolder.
 ## Backend
 
 - Root Directory: `backend`
-- Framework preset: Express (auto-detected from `app.js`)
+- Framework preset: Express (pinned by `backend/vercel.json`)
 - Build command: leave the Vercel default
 - Install command: `npm install`
 
-Vercel serves the Express application exported by `backend/app.js` as a
-serverless function. The API health check is available at
+`backend/vercel.json` is at the Vercel project's root when the project's Root
+Directory is set to `backend`. Vercel uses the Express app exported from
+`app.js` as a serverless function; the API health check is available at
 `/api/v1/health`. Do not use `main.js` as the Vercel entry point; it starts a
 long-lived HTTP server for local and conventional Node.js hosting.
 
@@ -31,6 +32,8 @@ Set these environment variables in the backend Vercel project:
 | Variable | Production value |
 | --- | --- |
 | `NODE_ENV` | `production` |
+| `MONGODB_URI` | MongoDB Atlas connection URI for the production cluster |
+| `DATABASE_NAME` | The production database name |
 | `CORS_ORIGIN` | The exact deployed frontend origin, e.g. `https://your-frontend.vercel.app` |
 | `TRUST_PROXY_HOPS` | `1` when Vercel is the single trusted proxy in front of the function |
 | `GOOGLE_CLIENT_ID` | The Google OAuth web client ID used by the frontend |
@@ -41,8 +44,11 @@ Set these environment variables in the backend Vercel project:
 
 `CORS_ORIGIN` accepts comma-separated exact origins. Add any preview or custom
 frontend origins that need to call the API; credentialed CORS is enabled for
-the HttpOnly refresh cookie. `PORT` is only used by the local HTTP server and
-does not need to be set on Vercel.
+the secure, HttpOnly refresh cookie. Allow the deployed backend to reach the
+MongoDB cluster using the database provider's supported network access rules.
+The Express app connects to MongoDB on request and reuses the connection while
+the serverless instance remains warm. `PORT` is only used by the local HTTP
+server and does not need to be set on Vercel.
 
 Set these environment variables in the frontend Vercel project:
 
@@ -56,9 +62,8 @@ authorized JavaScript origins.
 
 ## Current application scope
 
-The frontend stores agents and journey records in browser `localStorage`.
-Google sign-in calls `POST /api/v1/auth/google`, which verifies the Google
-credential and upserts the user's email and profile URL in MongoDB. The backend
-currently accepts any Google account with a verified email. It does not yet
-provide database-backed agent or journey routes, so those records remain local
-to the browser.
+Google sign-in verifies the credential and upserts the user in MongoDB.
+Agent journeys, sales, and expenses are also stored in MongoDB and scoped to
+the verified account email. The frontend calls the deployed API using
+`VITE_API_BASE_URL`; no production record data should be stored only in browser
+`localStorage`.

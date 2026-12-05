@@ -1,8 +1,14 @@
 import {
   createCommerceRecord,
+  getCommerceSummary,
   listCommerceRecords,
   updateCommerceRecord,
 } from '../services/commerce.service.js';
+
+export async function getSalesSummary(req, res) {
+  const summary = await getCommerceSummary('sale', req.auth.email, req.query);
+  res.status(200).json({ data: { summary } });
+}
 
 export async function getSales(req, res) {
   const sales = await listCommerceRecords('sale', req.auth.email);
@@ -22,6 +28,11 @@ export async function putSale(req, res) {
     req.body,
   );
   res.status(200).json({ data: { sale } });
+}
+
+export async function getExpensesSummary(req, res) {
+  const summary = await getCommerceSummary('expense', req.auth.email, req.query);
+  res.status(200).json({ data: { summary } });
 }
 
 export async function getExpenses(req, res) {

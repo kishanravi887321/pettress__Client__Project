@@ -4,11 +4,27 @@ import type {
 } from '../expenses'
 import type {
   NewSaleEntry,
+  SaleCategory,
   SaleEntry,
 } from '../sales'
+import type { ExpenseCategory } from '../expenses'
 import { authenticatedApiFetch } from './auth.api'
 
 type EntryGuard<T> = (value: unknown) => value is T
+
+export type CommerceSummary = {
+  totalRecords: number
+  totalAmount: number
+  paidAmount: number
+  totalDues: number
+  dueRecords: number
+}
+
+export type CommerceSummaryOptions = {
+  category?: SaleCategory | ExpenseCategory
+  startDate?: string
+  endDate?: string
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -33,6 +49,8 @@ function isSaleEntry(value: unknown): value is SaleEntry {
     !isBaseEntry(value)
     || typeof value.customerName !== 'string'
     || typeof value.customerPhone !== 'string'
+    || !isNonNegativeAmount(value.dues)
+    || (value.status !== 'paid' && value.status !== 'remaining')
   ) {
     return false
   }
@@ -40,30 +58,30 @@ function isSaleEntry(value: unknown): value is SaleEntry {
   if (value.category === 'software') {
     return typeof value.name === 'string'
       && value.name.trim().length > 0
-      && isNonNegativeAmount(value.dues)
   }
 
   return (value.category === 'vps' || value.category === 'ip')
     && typeof value.series === 'string'
     && value.series.trim().length > 0
-    && (value.status === 'paid' || value.status === 'remaining')
 }
 
 function isExpenseEntry(value: unknown): value is ExpenseEntry {
-  if (!isBaseEntry(value)) {
+  if (
+    !isBaseEntry(value)
+    || !isNonNegativeAmount(value.dues)
+    || (value.status !== 'paid' && value.status !== 'remaining')
+  ) {
     return false
   }
 
   if (value.category === 'software') {
     return typeof value.name === 'string'
       && value.name.trim().length > 0
-      && isNonNegativeAmount(value.dues)
   }
 
   return (value.category === 'vps' || value.category === 'ip')
     && typeof value.series === 'string'
     && value.series.trim().length > 0
-    && (value.status === 'paid' || value.status === 'remaining')
 }
 
 async function readPayload(response: Response): Promise<unknown> {
@@ -84,6 +102,43 @@ function getErrorMessage(payload: unknown, fallback: string): string {
   }
 
   return fallback
+}
+
+function isCommerceSummary(value: unknown): value is CommerceSummary {
+  return isRecord(value)
+    && typeof value.totalRecords === 'number'
+    && Number.isInteger(value.totalRecords)
+    && typeof value.totalAmount === 'number'
+    && Number.isFinite(value.totalAmount)
+    && typeof value.paidAmount === 'number'
+    && Number.isFinite(value.paidAmount)
+    && typeof value.totalDues === 'number'
+    && Number.isFinite(value.totalDues)
+    && typeof value.dueRecords === 'number'
+    && Number.isInteger(value.dueRecords)
+}
+
+async function getCommerceSummary(
+  path: string,
+  options: CommerceSummaryOptions = {},
+): Promise<CommerceSummary> {
+  const searchParams = new URLSearchParams()
+  if (options.category) searchParams.set('category', options.category)
+  if (options.startDate) searchParams.set('startDate', options.startDate)
+  if (options.endDate) searchParams.set('endDate', options.endDate)
+  const queryString = searchParams.toString()
+  const query = queryString ? `?${queryString}` : ''
+  const response = await authenticatedApiFetch(`${path}/summary${query}`)
+  const payload = await readPayload(response)
+
+  if (!response.ok) {
+    throw new Error(getErrorMessage(payload, 'Unable to load financial summary.'))
+  }
+  if (!isRecord(payload) || !isRecord(payload.data) || !isCommerceSummary(payload.data.summary)) {
+    throw new Error('The server returned invalid financial summary data.')
+  }
+
+  return payload.data.summary
 }
 
 async function listEntries<T>(
@@ -174,6 +229,12 @@ export function listSales(): Promise<SaleEntry[]> {
   return listEntries('/sales', 'sales', isSaleEntry, 'Unable to load sales.')
 }
 
+export function getSalesSummary(
+  options?: CommerceSummaryOptions,
+): Promise<CommerceSummary> {
+  return getCommerceSummary('/sales', options)
+}
+
 export function createSale(sale: NewSaleEntry): Promise<SaleEntry> {
   return createEntry('/sales', sale, 'sale', isSaleEntry, 'Unable to save this sale.')
 }
@@ -191,6 +252,12 @@ export function updateSale(id: string, sale: NewSaleEntry): Promise<SaleEntry> {
 
 export function listExpenses(): Promise<ExpenseEntry[]> {
   return listEntries('/expenses', 'expenses', isExpenseEntry, 'Unable to load expenses.')
+}
+
+export function getExpensesSummary(
+  options?: CommerceSummaryOptions,
+): Promise<CommerceSummary> {
+  return getCommerceSummary('/expenses', options)
 }
 
 export function createExpense(expense: NewExpenseEntry): Promise<ExpenseEntry> {

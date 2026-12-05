@@ -34,7 +34,11 @@ function assertPayload(type, payload) {
     throw new AppError(400, 'Record data contains an unsupported field.');
   }
 
-  for (const field of allowedFields) {
+  const requiredFields = type === 'sale'
+    ? ['category', 'customerName', 'customerPhone', 'date', 'totalAmount', 'paidAmount']
+    : ['category', 'date', 'totalAmount', 'paidAmount'];
+  requiredFields.push(payload.category === 'software' ? 'name' : 'series');
+  for (const field of requiredFields) {
     if (!Object.hasOwn(payload, field)) {
       throw new AppError(400, `Record ${field} is required.`);
     }
@@ -43,10 +47,76 @@ function assertPayload(type, payload) {
 
 function toRecordResponse(record) {
   const { _id, ownerEmail, ...fields } = record;
+  const { dues, status } = calculateCommerceFinancials(fields, false);
   return {
     id: String(_id),
     ...fields,
+    dues,
+    status,
   };
+}
+
+function roundCurrencyAmount(amount) {
+  return Math.round((amount + Number.EPSILON) * 100) / 100;
+}
+
+function getPersistedFinancialFields(category, financials) {
+  return category === 'software'
+    ? { dues: financials.dues }
+    : { status: financials.status };
+}
+
+function calculateCommerceFinancials(record, validate = true) {
+  const { totalAmount, paidAmount } = record;
+  if (
+    typeof totalAmount !== 'number'
+    || !Number.isFinite(totalAmount)
+    || totalAmount <= 0
+    || typeof paidAmount !== 'number'
+    || !Number.isFinite(paidAmount)
+    || paidAmount < 0
+  ) {
+    throw new AppError(
+      400,
+      'Total amount must be positive and paid amount must be non-negative.',
+    );
+  }
+  if (validate && paidAmount > totalAmount) {
+    throw new AppError(400, 'Paid amount cannot exceed total amount.');
+  }
+
+  const dues = roundCurrencyAmount(Math.max(0, totalAmount - paidAmount));
+  return {
+    dues,
+    status: dues === 0 ? 'paid' : 'remaining',
+  };
+}
+
+function getSummaryMatch(ownerEmail, filters = {}) {
+  const match = { ownerEmail };
+  if (filters.category !== undefined) {
+    if (!categories.includes(filters.category)) {
+      throw new AppError(400, 'Record category is invalid.');
+    }
+    match.category = filters.category;
+  }
+
+  const { startDate, endDate } = filters;
+  if (startDate !== undefined || endDate !== undefined) {
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+    if (
+      typeof startDate !== 'string'
+      || !datePattern.test(startDate)
+      || typeof endDate !== 'string'
+      || !datePattern.test(endDate)
+      || startDate > endDate
+    ) {
+      throw new AppError(400, 'A valid start and end date range is required.');
+    }
+    match.date = { $gte: startDate, $lte: endDate };
+  }
+
+  return match;
 }
 
 function handleModelError(error) {
@@ -82,13 +152,63 @@ export async function listCommerceRecords(type, ownerEmail) {
   return records.map(toRecordResponse);
 }
 
+export async function getCommerceSummary(type, ownerEmail, filters) {
+  const Model = getModel(type);
+  const [summary] = await Model.aggregate([
+    { $match: getSummaryMatch(ownerEmail, filters) },
+    {
+      $group: {
+        _id: null,
+        totalRecords: { $sum: 1 },
+        totalAmount: { $sum: '$totalAmount' },
+        paidAmount: { $sum: '$paidAmount' },
+        totalDues: {
+          $sum: {
+            $round: [
+              {
+                $cond: [
+                  { $gt: [{ $subtract: ['$totalAmount', '$paidAmount'] }, 0] },
+                  { $subtract: ['$totalAmount', '$paidAmount'] },
+                  0,
+                ],
+              },
+              2,
+            ],
+          },
+        },
+        dueRecords: {
+          $sum: {
+            $cond: [{ $lt: ['$paidAmount', '$totalAmount'] }, 1, 0],
+          },
+        },
+      },
+    },
+    { $project: { _id: 0 } },
+  ]);
+
+  return summary ?? {
+    totalRecords: 0,
+    totalAmount: 0,
+    paidAmount: 0,
+    totalDues: 0,
+    dueRecords: 0,
+  };
+}
+
 export async function createCommerceRecord(type, ownerEmail, payload) {
   assertPayload(type, payload);
   const Model = getModel(type);
 
   let record;
   try {
-    record = new Model({ ...payload, ownerEmail });
+    record = new Model({
+      ...payload,
+      ...getPersistedFinancialFields(
+        payload.category,
+        calculateCommerceFinancials(payload),
+      ),
+      ownerEmail,
+    });
     await record.save();
   } catch (error) {
     handleModelError(error);
@@ -106,7 +226,14 @@ export async function updateCommerceRecord(type, ownerEmail, recordId, payload) 
 
   let candidate;
   try {
-    candidate = new Model({ ...payload, ownerEmail });
+    candidate = new Model({
+      ...payload,
+      ...getPersistedFinancialFields(
+        payload.category,
+        calculateCommerceFinancials(payload),
+      ),
+      ownerEmail,
+    });
     await candidate.validate();
   } catch (error) {
     handleModelError(error);

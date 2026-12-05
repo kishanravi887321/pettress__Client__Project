@@ -5,7 +5,6 @@ import {
   ArrowRight,
   ChevronDown,
   Pencil,
-  Phone,
   Plus,
   X,
 } from 'lucide-react'
@@ -105,6 +104,10 @@ function AgentDetailsPage() {
   const { agentId } = useParams()
   const [agents, setAgents] = useState<Agent[]>(loadAgents)
   const agent = agents.find((savedAgent) => savedAgent.id === agentId)
+  const totalDues = agent?.records.reduce(
+    (sum, record) => sum + record.remainingDues,
+    0,
+  ) ?? 0
   const [quotaFilter, setQuotaFilter] = useState<'all' | JourneyQuota>('all')
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null)
   const [isRecordFormOpen, setIsRecordFormOpen] = useState(false)
@@ -261,13 +264,17 @@ function AgentDetailsPage() {
                   </div>
                 </div>
 
-                <a
-                  href={`tel:${agent.phone.replace(/[^\d+]/g, '')}`}
-                  className="inline-flex items-center gap-2 self-start rounded-full bg-[#1B47DB] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-6px_rgba(27,71,219,0.4)] transition-colors hover:bg-[#1539B5] sm:self-auto"
+                <div
+                  aria-label={`Total dues ${formatAmount(totalDues)}`}
+                  className="self-start rounded-2xl border border-[#B26552]/20 bg-[#B26552]/8 px-5 py-2.5 sm:self-auto"
                 >
-                  <Phone className="h-4 w-4" />
-                  Call agent
-                </a>
+                  <p className="text-[10px] font-bold tracking-wider text-[#B26552]/75 uppercase">
+                    Total dues
+                  </p>
+                  <p className="mt-0.5 text-base font-bold text-[#B26552] tabular-nums">
+                    {formatAmount(totalDues)}
+                  </p>
+                </div>
               </div>
             </section>
 

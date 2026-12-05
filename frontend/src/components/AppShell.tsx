@@ -324,6 +324,21 @@ function AppShell({
 
       {/* Sidebar Footer */}
       <div className="border-t border-[#232E32]/8 p-2.5 space-y-2">
+        <div
+          className={`flex min-h-10 items-center ${
+            collapsed ? 'justify-center' : 'gap-3 px-2'
+          }`}
+          title={displayName}
+        >
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#1B47DB] to-[#6997E4] text-xs font-bold text-white">
+            {initial}
+          </div>
+          {!collapsed && (
+            <span className="min-w-0 truncate text-[13px] font-semibold text-[#232E32]">
+              {displayName}
+            </span>
+          )}
+        </div>
         <button
           type="button"
           title="Sign out"
@@ -533,16 +548,6 @@ function AppShell({
             )}
           </div>
 
-          <div className="ml-1 flex items-center gap-2 rounded-full border border-[#232E32]/10 bg-[#EBEBEC]/40 py-1 pl-1 pr-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#1B47DB] to-[#6997E4] text-xs font-bold text-white">
-              {initial}
-            </div>
-            <div className="hidden text-left sm:block">
-              <p className="text-xs font-semibold leading-tight text-[#232E32]">
-                {displayName}
-              </p>
-            </div>
-          </div>
         </div>
       </header>
 

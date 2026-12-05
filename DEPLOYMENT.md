@@ -34,10 +34,15 @@ Set these environment variables in the backend Vercel project:
 | `CORS_ORIGIN` | The exact deployed frontend origin, e.g. `https://your-frontend.vercel.app` |
 | `TRUST_PROXY_HOPS` | `1` when Vercel is the single trusted proxy in front of the function |
 | `GOOGLE_CLIENT_ID` | The Google OAuth web client ID used by the frontend |
+| `ACCESS_TOKEN_SECRET` | A random secret of at least 32 bytes |
+| `REFRESH_TOKEN_SECRET` | A different random secret of at least 32 bytes |
+| `ACCESS_TOKEN_EXPIRATION` | Access lifetime, e.g. `15m` |
+| `REFRESH_TOKEN_EXPIRATION` | Refresh lifetime longer than access, e.g. `7d` |
 
 `CORS_ORIGIN` accepts comma-separated exact origins. Add any preview or custom
-frontend origins that need to call the API. `PORT` is only used by the local
-HTTP server and does not need to be set on Vercel.
+frontend origins that need to call the API; credentialed CORS is enabled for
+the HttpOnly refresh cookie. `PORT` is only used by the local HTTP server and
+does not need to be set on Vercel.
 
 Set these environment variables in the frontend Vercel project:
 

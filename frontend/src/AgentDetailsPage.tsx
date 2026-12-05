@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
+  CircleAlert,
+  CircleCheck,
   ChevronDown,
   Pencil,
   Plus,
@@ -12,13 +14,18 @@ import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate } from './dates'
 import type {
-  Agent,
   AgentRecord,
+  AgentSummary,
   JourneyQuota,
   PaymentMethod,
-  PaymentStatus,
 } from './agents'
-import { listAgents, updateAgent } from './services/agents.api'
+import {
+  createAgentRecord,
+  getAgentSummary,
+  listAgentRecords,
+  updateAgentRecord,
+} from './services/agents.api'
+import { calculateJourneyFinancials } from './services/calculations'
 
 type RecordForm = Omit<
   AgentRecord,
@@ -29,13 +36,12 @@ type RecordForm = Omit<
   | 'paymentReceived'
   | 'remainingDues'
   | 'profit'
+  | 'paymentStatus'
 > & {
   passengerCount: string
   farePrice: string
   totalAmount: string
   paymentReceived: string
-  remainingDues: string
-  profit: string
 }
 
 const paymentMethods: PaymentMethod[] = [
@@ -52,12 +58,18 @@ const journeyQuotas: JourneyQuota[] = [
   'Counter',
   'VIP',
 ]
-const financialFields = [
+const financialInputFields = [
   { field: 'farePrice', label: 'Fare price' },
   { field: 'totalAmount', label: 'Total amount' },
   { field: 'paymentReceived', label: 'Payment received' },
+] as const
+const calculatedFinancialFields = [
   { field: 'remainingDues', label: 'Remaining dues' },
   { field: 'profit', label: 'Profit' },
+] as const
+const recordFinancialFields = [
+  ...financialInputFields,
+  ...calculatedFinancialFields,
 ] as const
 
 const rupeeFormatter = new Intl.NumberFormat('en-IN', {
@@ -84,10 +96,7 @@ function createEmptyRecordForm(): RecordForm {
     farePrice: '0',
     totalAmount: '0',
     paymentReceived: '0',
-    remainingDues: '0',
-    profit: '0',
     paymentMethod: 'UPI',
-    paymentStatus: 'remaining',
   }
 }
 
@@ -95,20 +104,23 @@ function formatAmount(value: number) {
   return rupeeFormatter.format(value)
 }
 
-function getPaymentStatusLabel(status: PaymentStatus) {
+function getPaymentStatusLabel(status: AgentRecord['paymentStatus']) {
   return status === 'paid' ? 'Paid' : 'Remaining'
 }
 
 function AgentDetailsPage() {
   const { agentId } = useParams()
-  const [agents, setAgents] = useState<Agent[]>([])
+  const [agent, setAgent] = useState<AgentSummary | null>(null)
+  const [records, setRecords] = useState<AgentRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isRecordsLoading, setIsRecordsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
-  const agent = agents.find((savedAgent) => savedAgent.id === agentId)
-  const totalDues = agent?.records.reduce(
-    (sum, record) => sum + record.remainingDues,
-    0,
-  ) ?? 0
+  const totalDues = agent?.totalDues ?? 0
+  const totalProfit = agent?.totalProfit ?? 0
+  const [recordPage, setRecordPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [totalFilteredRecords, setTotalFilteredRecords] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
   const [quotaFilter, setQuotaFilter] = useState<'all' | JourneyQuota>('all')
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null)
   const [isRecordFormOpen, setIsRecordFormOpen] = useState(false)
@@ -117,15 +129,22 @@ function AgentDetailsPage() {
   const [notice, setNotice] = useState('')
   useEffect(() => {
     let isMounted = true
-    listAgents()
-      .then((loadedAgents) => {
+    if (!agentId) {
+      setNotice('Agent ID is required.')
+      setIsLoading(false)
+      return
+    }
+
+    setIsLoading(true)
+    getAgentSummary(agentId)
+      .then((loadedAgent) => {
         if (isMounted) {
-          setAgents(loadedAgents)
+          setAgent(loadedAgent)
         }
       })
       .catch((error: unknown) => {
         if (isMounted) {
-          setNotice(error instanceof Error ? error.message : 'Unable to load agents.')
+          setNotice(error instanceof Error ? error.message : 'Unable to load agent.')
         }
       })
       .finally(() => {
@@ -137,11 +156,48 @@ function AgentDetailsPage() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [agentId])
 
-  const filteredRecords = (agent?.records ?? []).filter(
-    (record) => quotaFilter === 'all' || record.quota === quotaFilter,
-  )
+  useEffect(() => {
+    let isMounted = true
+    if (!agentId) {
+      setIsRecordsLoading(false)
+      return
+    }
+
+    setIsRecordsLoading(true)
+    listAgentRecords(agentId, { page: recordPage, quota: quotaFilter })
+      .then((result) => {
+        if (isMounted) {
+          setRecords(result.records)
+          setPageSize(result.pageSize)
+          setTotalFilteredRecords(result.totalRecords)
+          setTotalPages(result.totalPages)
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setNotice(
+            error instanceof Error ? error.message : 'Unable to load journey records.',
+          )
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsRecordsLoading(false)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [agentId, quotaFilter, recordPage])
+
+  const financialCalculations = calculateJourneyFinancials({
+    farePrice: Number(recordForm.farePrice),
+    totalAmount: Number(recordForm.totalAmount),
+    paymentReceived: Number(recordForm.paymentReceived),
+  })
 
   function closeRecordForm() {
     setIsRecordFormOpen(false)
@@ -169,10 +225,7 @@ function AgentDetailsPage() {
       farePrice: String(record.farePrice),
       totalAmount: String(record.totalAmount),
       paymentReceived: String(record.paymentReceived),
-      remainingDues: String(record.remainingDues),
-      profit: String(record.profit),
       paymentMethod: record.paymentMethod,
-      paymentStatus: record.paymentStatus,
     })
     setNotice('')
     setIsRecordFormOpen(true)
@@ -199,13 +252,11 @@ function AgentDetailsPage() {
 
     const financialAmounts: Pick<
       AgentRecord,
-      'farePrice' | 'totalAmount' | 'paymentReceived' | 'remainingDues' | 'profit'
+      'farePrice' | 'totalAmount' | 'paymentReceived'
     > = {
       farePrice: Number(recordForm.farePrice),
       totalAmount: Number(recordForm.totalAmount),
       paymentReceived: Number(recordForm.paymentReceived),
-      remainingDues: Number(recordForm.remainingDues),
-      profit: Number(recordForm.profit),
     }
     if (
       Object.values(financialAmounts).some(
@@ -215,6 +266,15 @@ function AgentDetailsPage() {
       setNotice('Enter valid amounts that are zero or greater.')
       return
     }
+    if (financialAmounts.farePrice > financialAmounts.totalAmount) {
+      setNotice('Fare price cannot exceed total amount.')
+      return
+    }
+    if (financialAmounts.paymentReceived > financialAmounts.totalAmount) {
+      setNotice('Payment received cannot exceed total amount.')
+      return
+    }
+    const calculatedAmounts = calculateJourneyFinancials(financialAmounts)
 
     const from = recordForm.from.trim()
     const to = recordForm.to.trim()
@@ -232,23 +292,28 @@ function AgentDetailsPage() {
       passengerCount,
       quota: recordForm.quota,
       ...financialAmounts,
+      ...calculatedAmounts,
       paymentMethod: recordForm.paymentMethod,
-      paymentStatus: recordForm.paymentStatus,
     }
-    const nextRecords = editingRecordId
-      ? agent.records.map((record) =>
-          record.id === editingRecordId ? nextRecord : record,
-        )
-      : [nextRecord, ...agent.records]
-    const nextAgent = { ...agent, records: nextRecords }
     setIsSaving(true)
     try {
-      const savedAgent = await updateAgent(nextAgent)
-      setAgents((currentAgents) =>
-        currentAgents.map((currentAgent) =>
-          currentAgent.id === savedAgent.id ? savedAgent : currentAgent,
-        ),
-      )
+      if (editingRecordId) {
+        await updateAgentRecord(agent.id, editingRecordId, nextRecord)
+      } else {
+        await createAgentRecord(agent.id, nextRecord)
+      }
+
+      const targetPage = editingRecordId ? recordPage : 1
+      const [updatedAgent, updatedPage] = await Promise.all([
+        getAgentSummary(agent.id),
+        listAgentRecords(agent.id, { page: targetPage, quota: quotaFilter }),
+      ])
+      setAgent(updatedAgent)
+      setRecords(updatedPage.records)
+      setPageSize(updatedPage.pageSize)
+      setTotalFilteredRecords(updatedPage.totalRecords)
+      setTotalPages(updatedPage.totalPages)
+      setRecordPage(targetPage)
       closeRecordForm()
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Unable to save this journey.')
@@ -300,16 +365,29 @@ function AgentDetailsPage() {
                   </div>
                 </div>
 
-                <div
-                  aria-label={`Total dues ${formatAmount(totalDues)}`}
-                  className="self-start rounded-2xl border border-[#B26552]/20 bg-[#B26552]/8 px-5 py-2.5 sm:self-auto"
-                >
-                  <p className="text-[10px] font-bold tracking-wider text-[#B26552]/75 uppercase">
-                    Total dues
-                  </p>
-                  <p className="mt-0.5 text-base font-bold text-[#B26552] tabular-nums">
-                    {formatAmount(totalDues)}
-                  </p>
+                <div className="flex flex-wrap gap-3 self-start sm:self-auto">
+                  <div
+                    aria-label={`Total profit ${formatAmount(totalProfit)}`}
+                    className="rounded-2xl border border-[#1B47DB]/20 bg-[#1B47DB]/8 px-5 py-2.5"
+                  >
+                    <p className="text-[10px] font-bold tracking-wider text-[#1B47DB]/75 uppercase">
+                      Total profit
+                    </p>
+                    <p className="mt-0.5 text-base font-bold text-[#1B47DB] tabular-nums">
+                      {formatAmount(totalProfit)}
+                    </p>
+                  </div>
+                  <div
+                    aria-label={`Total dues ${formatAmount(totalDues)}`}
+                    className="rounded-2xl border border-[#B26552]/20 bg-[#B26552]/8 px-5 py-2.5"
+                  >
+                    <p className="text-[10px] font-bold tracking-wider text-[#B26552]/75 uppercase">
+                      Total dues
+                    </p>
+                    <p className="mt-0.5 text-base font-bold text-[#B26552] tabular-nums">
+                      {formatAmount(totalDues)}
+                    </p>
+                  </div>
                 </div>
               </div>
             </section>
@@ -469,7 +547,7 @@ function AgentDetailsPage() {
                         ))}
                       </select>
                     </div>
-                    {financialFields.map(({ field, label }) => (
+                    {financialInputFields.map(({ field, label }) => (
                       <div className="flex flex-col gap-1.5" key={field}>
                         <label
                           className="text-xs font-semibold text-[#232E32]/75"
@@ -491,6 +569,34 @@ function AgentDetailsPage() {
                         />
                       </div>
                     ))}
+                    {calculatedFinancialFields.map(({ field, label }) => {
+                      const amount = financialCalculations[field]
+                      return (
+                        <div className="flex flex-col gap-1.5" key={field}>
+                          <label
+                            className="text-xs font-semibold text-[#232E32]/75"
+                            htmlFor={`record-${field}`}
+                          >
+                            {label} (₹)
+                          </label>
+                          <input
+                            id={`record-${field}`}
+                            readOnly
+                            type="text"
+                            value={
+                              field === 'profit'
+                                && Number(recordForm.paymentReceived)
+                                  < Number(recordForm.totalAmount)
+                                ? 'Pending'
+                                : Number.isFinite(amount)
+                                  ? String(amount)
+                                  : ''
+                            }
+                            className="h-10 rounded-xl border border-[#232E32]/12 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]"
+                          />
+                        </div>
+                      )
+                    })}
                     <div className="flex flex-col gap-1.5">
                       <label
                         className="text-xs font-semibold text-[#232E32]/75"
@@ -525,25 +631,18 @@ function AgentDetailsPage() {
                       >
                         Payment status
                       </label>
-                      <select
+                      <input
                         id="recordPaymentStatus"
-                        onChange={(event) => {
-                          const status = event.target.value
-                          if (status === 'paid' || status === 'remaining') {
-                            updateRecordForm('paymentStatus', status)
-                          }
-                        }}
-                        value={recordForm.paymentStatus}
-                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
-                      >
-                        <option value="paid">Paid</option>
-                        <option value="remaining">Remaining</option>
-                      </select>
+                        readOnly
+                        value={getPaymentStatusLabel(financialCalculations.paymentStatus)}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]"
+                      />
                     </div>
                   </div>
 
                   <p className="mt-3 text-xs text-[#232E32]/55">
-                    Enter each amount manually; values are not calculated automatically.
+                    Remaining dues and profit are calculated automatically. Fare price
+                    and payment received cannot exceed the total amount.
                   </p>
                   {notice && (
                     <p
@@ -582,7 +681,10 @@ function AgentDetailsPage() {
                     key={quota}
                     type="button"
                     aria-pressed={quotaFilter === quota}
-                    onClick={() => setQuotaFilter(quota)}
+                    onClick={() => {
+                      setQuotaFilter(quota)
+                      setRecordPage(1)
+                    }}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                       quotaFilter === quota
                         ? 'bg-[#232E32] text-white shadow-sm'
@@ -594,10 +696,14 @@ function AgentDetailsPage() {
                 ))}
               </div>
 
-              {agent.records.length > 0 ? (
-                filteredRecords.length > 0 ? (
+              {isRecordsLoading ? (
+                <p className="mt-6 py-10 text-center text-sm text-[#232E32]/60">
+                  Loading journey records...
+                </p>
+              ) : agent.totalRecords > 0 ? (
+                totalFilteredRecords > 0 ? (
                   <div className="mt-4 grid grid-cols-1 gap-2.5">
-                    {filteredRecords.map((record) => {
+                    {records.map((record) => {
                       const isExpanded = expandedRecordId === record.id
                       const recordDetailsId = `record-details-${record.id}`
 
@@ -645,6 +751,20 @@ function AgentDetailsPage() {
                                   <span className="font-bold text-[#232E32] tabular-nums">
                                     {formatAmount(record.totalAmount)}
                                   </span>
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold ${
+                                      record.remainingDues > 0
+                                        ? 'bg-[#B26552]/10 text-[#A6503A]'
+                                        : 'bg-[#1B47DB]/10 text-[#1B47DB]'
+                                    }`}
+                                  >
+                                    {record.remainingDues > 0 ? (
+                                      <CircleAlert aria-hidden="true" className="h-3 w-3" />
+                                    ) : (
+                                      <CircleCheck aria-hidden="true" className="h-3 w-3" />
+                                    )}
+                                    {record.remainingDues > 0 ? 'Dues' : 'Cleared'}
+                                  </span>
                                   <ChevronDown
                                     aria-hidden="true"
                                     className={`h-4 w-4 text-[#232E32]/50 transition-transform ${
@@ -691,11 +811,14 @@ function AgentDetailsPage() {
                               </span>
                             </div>
                             <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-[#232E32]/8 pt-3 text-xs sm:grid-cols-3 lg:grid-cols-5">
-                              {financialFields.map(({ field, label }) => (
+                              {recordFinancialFields.map(({ field, label }) => (
                                 <div key={field}>
                                   <dt className="text-[#232E32]/55">{label}</dt>
                                   <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
-                                    {formatAmount(record[field])}
+                                    {field === 'profit'
+                                      && record.paymentReceived < record.totalAmount
+                                      ? 'Pending'
+                                      : formatAmount(record[field])}
                                   </dd>
                                 </div>
                               ))}
@@ -726,8 +849,39 @@ function AgentDetailsPage() {
                 </div>
               )}
 
+              {totalFilteredRecords > 0 && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#232E32]/8 pt-3">
+                  <p className="text-xs text-[#232E32]/55">
+                    Showing {(recordPage - 1) * pageSize + 1}–
+                    {Math.min(recordPage * pageSize, totalFilteredRecords)} of{' '}
+                    {totalFilteredRecords} journeys
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={recordPage <= 1 || isRecordsLoading}
+                      onClick={() => setRecordPage((page) => page - 1)}
+                      className="rounded-full border border-[#232E32]/12 px-3 py-1.5 text-xs font-semibold text-[#232E32] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <span className="text-xs font-medium text-[#232E32]/60">
+                      Page {recordPage} of {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={recordPage >= totalPages || isRecordsLoading}
+                      onClick={() => setRecordPage((page) => page + 1)}
+                      className="rounded-full border border-[#232E32]/12 px-3 py-1.5 text-xs font-semibold text-[#232E32] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <p className="mt-4 text-xs text-[#232E32]/45">
-                Demo PNRs are sample data. Records are saved in this browser under this agent.
+                Journey records are saved to your account.
               </p>
             </section>
           </>

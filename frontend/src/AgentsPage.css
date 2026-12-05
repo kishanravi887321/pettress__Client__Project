@@ -251,6 +251,78 @@
   line-height: 1.6;
 }
 
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 13px;
+  margin-bottom: 22px;
+}
+
+.dashboard-metric-card {
+  min-width: 0;
+  min-height: 112px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 17px 15px;
+  border: 1px solid #e1e7ee;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(27, 46, 77, 0.04);
+}
+
+.dashboard-metric-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #3475a8;
+  border-radius: 10px;
+  background: #eaf3fa;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.dashboard-metric-card.profit .dashboard-metric-icon,
+.dashboard-metric-card.sales .dashboard-metric-icon {
+  color: #32805c;
+  background: #e9f5ee;
+}
+
+.dashboard-metric-card.expenses .dashboard-metric-icon,
+.dashboard-metric-card.dues .dashboard-metric-icon {
+  color: #a45b40;
+  background: #fbefe9;
+}
+
+.dashboard-metric-details {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.dashboard-metric-details h2 {
+  margin: 0;
+  color: #718196;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.dashboard-metric-details strong {
+  color: #21364d;
+  font-size: clamp(16px, 1.55vw, 21px);
+  font-weight: 720;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-metric-details > span {
+  color: #8995a3;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
 .agents-count {
   min-width: 84px;
   display: flex;
@@ -1489,6 +1561,12 @@
   border: 0;
 }
 
+@media (max-width: 1100px) {
+  .dashboard-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 700px) {
   .agents-page {
     display: block;
@@ -1592,6 +1670,27 @@
 
   .agents-welcome {
     margin-bottom: 21px;
+  }
+
+  .dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .dashboard-metric-card {
+    min-height: 98px;
+    gap: 9px;
+    padding: 13px 10px;
+  }
+
+  .dashboard-metric-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .dashboard-metric-details strong {
+    font-size: 17px;
   }
 
   .agents-welcome h1 {

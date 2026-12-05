@@ -1,11 +1,13 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 const userEmailKey = 'train-info-user-email'
 
 function AgentHeader() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const email = sessionStorage.getItem(userEmailKey) ?? ''
   const initial = email.charAt(0).toUpperCase() || 'T'
+  const isAgentsActive = pathname === '/dashboard' || pathname.startsWith('/agents/')
 
   function handleSignOut() {
     sessionStorage.removeItem(userEmailKey)
@@ -27,11 +29,49 @@ function AgentHeader() {
 
       <p className="agents-sidebar-label">WORKSPACE</p>
       <nav aria-label="Main navigation" className="agents-nav">
-        <Link aria-current="page" className="agents-nav-link active" to="/dashboard">
+        <Link
+          aria-current={isAgentsActive ? 'page' : undefined}
+          className={`agents-nav-link${isAgentsActive ? ' active' : ''}`}
+          to="/dashboard"
+        >
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
             <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5A1.5 1.5 0 0 1 12 5.5v5a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 4 10.5v-5ZM14 5.5A1.5 1.5 0 0 1 15.5 4h3A1.5 1.5 0 0 1 20 5.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 14 8.5v-3ZM4 16.5A1.5 1.5 0 0 1 5.5 15h3A1.5 1.5 0 0 1 10 16.5v3A1.5 1.5 0 0 1 8.5 21h-3A1.5 1.5 0 0 1 4 19.5v-3ZM12 15.5A1.5 1.5 0 0 1 13.5 14h5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-4Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.5" />
           </svg>
           Your agents
+        </Link>
+        <Link
+          aria-current={pathname === '/expenses/software' ? 'page' : undefined}
+          className={`agents-nav-link${pathname === '/expenses/software' ? ' active' : ''}`}
+          to="/expenses/software"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <path d="M6 3.75h8.5l3.75 3.75v12.75H6z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.5" />
+            <path d="M14 3.75V8h4.25M9 12h6M9 15.5h6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+          </svg>
+          Software expenses
+        </Link>
+        <Link
+          aria-current={pathname === '/expenses/vps' ? 'page' : undefined}
+          className={`agents-nav-link${pathname === '/expenses/vps' ? ' active' : ''}`}
+          to="/expenses/vps"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <rect x="4" y="4.25" width="16" height="6.25" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+            <rect x="4" y="13.5" width="16" height="6.25" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M7.5 7.4h.1m3.1 0h5m-8.2 9.2h.1m3.1 0h5" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
+          </svg>
+          VPS expenses
+        </Link>
+        <Link
+          aria-current={pathname === '/expenses/ip' ? 'page' : undefined}
+          className={`agents-nav-link${pathname === '/expenses/ip' ? ' active' : ''}`}
+          to="/expenses/ip"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="8.25" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M3.9 12h16.2M12 3.75c2.1 2.2 3.1 4.95 3.1 8.25s-1 6.05-3.1 8.25c-2.1-2.2-3.1-4.95-3.1-8.25s1-6.05 3.1-8.25Z" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+          IP expenses
         </Link>
       </nav>
 

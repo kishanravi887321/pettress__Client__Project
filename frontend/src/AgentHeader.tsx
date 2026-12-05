@@ -1,0 +1,54 @@
+import { Link, useNavigate } from 'react-router-dom'
+
+const userEmailKey = 'train-info-user-email'
+
+function AgentHeader() {
+  const navigate = useNavigate()
+  const email = sessionStorage.getItem(userEmailKey) ?? ''
+  const initial = email.charAt(0).toUpperCase() || 'T'
+
+  function handleSignOut() {
+    sessionStorage.removeItem(userEmailKey)
+    navigate('/login')
+  }
+
+  return (
+    <aside aria-label="Workspace navigation" className="agents-sidebar">
+      <Link aria-label="Train Info agents" className="agents-brand" to="/dashboard">
+        <span className="agents-brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 3.5c-5.8 0-9.5 2.2-9.5 7v9c0 3.3 2.6 5.5 6 5.5h7c3.4 0 6-2.2 6-5.5v-9c0-4.8-3.7-7-9.5-7Z" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M9 12h14M11 20h.1m9.8 0h.1M11 28l3-3m7 3-3-3" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+            <path d="M10 7.5h12" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+          </svg>
+        </span>
+        <span className="agents-brand-name">Train<span>Info</span></span>
+      </Link>
+
+      <p className="agents-sidebar-label">WORKSPACE</p>
+      <nav aria-label="Main navigation" className="agents-nav">
+        <Link aria-current="page" className="agents-nav-link active" to="/dashboard">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5A1.5 1.5 0 0 1 12 5.5v5a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 4 10.5v-5ZM14 5.5A1.5 1.5 0 0 1 15.5 4h3A1.5 1.5 0 0 1 20 5.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 14 8.5v-3ZM4 16.5A1.5 1.5 0 0 1 5.5 15h3A1.5 1.5 0 0 1 10 16.5v3A1.5 1.5 0 0 1 8.5 21h-3A1.5 1.5 0 0 1 4 19.5v-3ZM12 15.5A1.5 1.5 0 0 1 13.5 14h5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-4Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.5" />
+          </svg>
+          Your agents
+        </Link>
+      </nav>
+
+      <div className="agents-sidebar-bottom">
+        <div className="agents-account">
+          <span aria-hidden="true" className="agents-avatar">{initial}</span>
+          <span className="agents-account-email">{email || 'Train Info user'}</span>
+        </div>
+        <button className="agents-sign-out" onClick={handleSignOut} type="button">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
+            <path d="M8 3.5h-3A1.5 1.5 0 0 0 3.5 5v10A1.5 1.5 0 0 0 5 16.5h3m4-10 3.5 3.5L12 13.5m3.5-3.5H7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+          </svg>
+          Sign out
+        </button>
+      </div>
+    </aside>
+  )
+}
+
+export default AgentHeader

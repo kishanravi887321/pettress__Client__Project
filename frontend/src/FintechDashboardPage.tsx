@@ -11,10 +11,8 @@ import {
   Filter,
   Plus,
   TrendingUp,
-  Users,
   X,
 } from 'lucide-react'
-import { loadAgents } from './agents'
 import AppShell from './components/AppShell'
 import {
   buildCombinedTransactions,
@@ -101,17 +99,6 @@ function FintechDashboardPage() {
     return buildCombinedTransactions()
   }, [dataRevision])
 
-  const agentStats = useMemo(() => {
-    void dataRevision
-    try {
-      const agents = loadAgents()
-      const totalRecords = agents.reduce((sum, a) => sum + a.records.length, 0)
-      return { count: agents.length, totalRecords }
-    } catch {
-      return { count: 3, totalRecords: 2 }
-    }
-  }, [dataRevision])
-
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return allTransactions
@@ -153,6 +140,9 @@ function FintechDashboardPage() {
 
   const kpiSummary = useMemo(() => {
     const mult = timeframeMultipliers[timeframe]
+    const channelTransactions = allTransactions.filter(
+      (transaction) => channel === 'all' || transaction.category === channel,
+    )
     const liveInflow = allTransactions
       .filter((t) => t.source !== 'demo' && t.type === 'inflow')
       .reduce((s, t) => s + t.amount, 0)
@@ -173,30 +163,29 @@ function FintechDashboardPage() {
 
     const grossRevenue = Math.round(1842650 * mult * channelScale + liveInflow)
     const netProfit = Math.round(grossRevenue * 0.284)
-    const activeAccounts = Math.round(
-      (1240 + agentStats.count * 14) *
-        (timeframe === '7D'
-          ? 0.42
-          : timeframe === '30D'
-            ? 1
-            : timeframe === '90D'
-              ? 1.45
-              : 2.3) *
-        (channel === 'all' ? 1 : channelScale + 0.15),
-    )
     const pendingDues = Math.round(
       98500 * Math.min(mult, 2.5) * channelScale + liveDues,
+    )
+    const totalExpenses = Math.round(
+      channelTransactions
+        .filter((transaction) => transaction.type === 'outflow')
+        .reduce((sum, transaction) => sum + transaction.amount, 0) * mult,
+    )
+    const totalSales = Math.round(
+      channelTransactions
+        .filter((transaction) => transaction.type === 'inflow' && transaction.category !== 'rail')
+        .reduce((sum, transaction) => sum + transaction.amount, 0) * mult,
     )
 
     return {
       grossRevenue,
       netProfit,
-      marginPct: ((netProfit / Math.max(grossRevenue, 1)) * 100).toFixed(1),
-      activeAccounts,
       pendingDues,
+      totalExpenses,
+      totalSales,
       dueCount: allTransactions.filter((t) => t.status === 'remaining').length,
     }
-  }, [timeframe, channel, allTransactions, agentStats.count])
+  }, [timeframe, channel, allTransactions])
 
   function toggleSort(field: 'date' | 'amount') {
     if (sortField === field) {
@@ -364,16 +353,16 @@ function FintechDashboardPage() {
           </div>
         </section>
 
-        {/* 4 KPI Cards Row */}
+        {/* 5 KPI Cards Row */}
         <section
           aria-label="Key financial metrics"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5"
         >
           {/* Hero KPI Card */}
           <article className="bg-hero-mesh relative flex flex-col justify-between rounded-[24px] p-5 text-white shadow-[0_18px_36px_-14px_rgba(27,71,219,0.5)]">
             <div className="flex items-start justify-between gap-3">
               <span className="text-sm font-semibold text-white/90">
-                Gross Volume
+                Total Revenue
               </span>
               <a
                 href="#ledger-section"
@@ -400,11 +389,11 @@ function FintechDashboardPage() {
             </div>
           </article>
 
-          {/* KPI 2: Net Margin */}
+          {/* KPI 2: Total Profit */}
           <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
             <div className="flex items-start justify-between gap-3">
               <span className="text-sm font-semibold text-[#232E32]/85">
-                Net Profit Margin
+                Total Profit
               </span>
               <a
                 href="#ledger-section"
@@ -423,7 +412,7 @@ function FintechDashboardPage() {
                 {formatCompactCurrency(kpiSummary.netProfit)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                {kpiSummary.marginPct}% operating take-rate
+                Sample profit data
               </p>
             </div>
             <div className="mt-4 flex items-center gap-2">
@@ -436,40 +425,7 @@ function FintechDashboardPage() {
             </div>
           </article>
 
-          {/* KPI 3: Active Customers & Agents */}
-          <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
-            <div className="flex items-start justify-between gap-3">
-              <span className="text-sm font-semibold text-[#232E32]/85">
-                Active Accounts
-              </span>
-              <Link
-                to="/agents"
-                aria-label="Open agent directory"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="mt-4">
-              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {kpiSummary.activeAccounts.toLocaleString('en-IN')}
-              </p>
-              <p className="mt-0.5 text-xs text-[#232E32]/55">
-                {agentStats.count} verified agents · {agentStats.totalRecords} active PNRs
-              </p>
-            </div>
-            <div className="mt-4 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#C6C3D7]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#232E32]">
-                <Users className="h-3 w-3 text-[#1B47DB]" />
-                +8.2%
-              </span>
-              <span className="text-xs text-[#232E32]/55">
-                High cohort retention
-              </span>
-            </div>
-          </article>
-
-          {/* KPI 4: Pending Settlements */}
+          {/* KPI 3: Pending Dues */}
           <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
             <div className="flex items-start justify-between gap-3">
               <span className="text-sm font-semibold text-[#232E32]/85">
@@ -503,6 +459,62 @@ function FintechDashboardPage() {
               <span className="text-xs text-[#232E32]/55">
                 Avg settlement 1.8 days
               </span>
+            </div>
+          </article>
+
+          {/* KPI 4: Total Expenses */}
+          <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-sm font-semibold text-[#232E32]/85">
+                Total Expenses
+              </span>
+              <a
+                href="#ledger-section"
+                aria-label="View expense entries in the ledger"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#B26552] hover:text-[#B26552]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </div>
+            <div className="mt-4">
+              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
+                {formatCompactCurrency(kpiSummary.totalExpenses)}
+              </p>
+              <p className="mt-0.5 text-xs text-[#232E32]/55">
+                Recorded expense entries
+              </p>
+            </div>
+            <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
+              <ArrowDownRight className="h-3.5 w-3.5 text-[#B26552]" />
+              Total ledger outflows
+            </div>
+          </article>
+
+          {/* KPI 5: Total Sales */}
+          <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-sm font-semibold text-[#232E32]/85">
+                Total Sales
+              </span>
+              <a
+                href="#ledger-section"
+                aria-label="View sales entries in the ledger"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </div>
+            <div className="mt-4">
+              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
+                {formatCompactCurrency(kpiSummary.totalSales)}
+              </p>
+              <p className="mt-0.5 text-xs text-[#232E32]/55">
+                Software, VPS, and IP sales
+              </p>
+            </div>
+            <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
+              <TrendingUp className="h-3.5 w-3.5 text-[#1B47DB]" />
+              Total product inflows
             </div>
           </article>
         </section>

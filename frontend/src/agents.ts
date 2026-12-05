@@ -113,12 +113,26 @@ function isAgentRecord(value: unknown): value is AgentRecord {
     && typeof value.passengerCount === 'number'
     && Number.isInteger(value.passengerCount)
     && value.passengerCount > 0
-    && financialFields.every((field) =>
-      field in value
-      && typeof value[field] === 'number'
-      && Number.isFinite(value[field])
-      && value[field] >= 0,
-    )
+    && 'farePrice' in value
+    && typeof value.farePrice === 'number'
+    && Number.isFinite(value.farePrice)
+    && value.farePrice >= 0
+    && 'totalAmount' in value
+    && typeof value.totalAmount === 'number'
+    && Number.isFinite(value.totalAmount)
+    && value.totalAmount >= 0
+    && 'paymentReceived' in value
+    && typeof value.paymentReceived === 'number'
+    && Number.isFinite(value.paymentReceived)
+    && value.paymentReceived >= 0
+    && 'remainingDues' in value
+    && typeof value.remainingDues === 'number'
+    && Number.isFinite(value.remainingDues)
+    && value.remainingDues >= 0
+    && 'profit' in value
+    && typeof value.profit === 'number'
+    && Number.isFinite(value.profit)
+    && value.profit >= 0
     && 'paymentMethod' in value
     && ['Cash', 'UPI', 'Bank transfer', 'Card', 'Other'].includes(String(value.paymentMethod))
     && 'paymentStatus' in value

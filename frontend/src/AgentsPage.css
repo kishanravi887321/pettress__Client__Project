@@ -847,25 +847,25 @@
 
 .record-card-label {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
   color: #8290a0;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 650;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.4px;
   text-transform: uppercase;
 }
 
 .record-pnr {
   color: #2b455d;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 680;
 }
 
 .record-card-route {
-  margin-top: 11px;
+  margin-top: 13px;
   color: #52677d;
-  font-size: 10px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
@@ -877,23 +877,23 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 10px;
+  gap: 8px;
+  margin-top: 12px;
   color: #78889a;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .record-card-meta > span:not(.record-payment-status) {
-  padding-right: 7px;
+  padding-right: 8px;
   border-right: 1px solid #e1e7ee;
 }
 
 .record-payment-status {
   display: inline-flex;
   align-items: center;
-  padding: 3px 7px;
+  padding: 4px 8px;
   border-radius: 10px;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -911,9 +911,9 @@
 .record-financial-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 12px;
-  margin: 13px 0 0;
-  padding-top: 12px;
+  gap: 12px 14px;
+  margin: 15px 0 0;
+  padding-top: 14px;
   border-top: 1px solid #edf1f5;
 }
 
@@ -923,24 +923,24 @@
 
 .record-financial-grid dt {
   color: #8290a0;
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .record-financial-grid dd {
-  margin: 4px 0 0;
+  margin: 5px 0 0;
   color: #33495f;
-  font-size: 10px;
+  font-size: 15px;
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 
 .record-edit-button {
-  padding: 5px 8px;
+  padding: 7px 10px;
   color: #3475a8;
   border: 1px solid #d6e4ef;
   border-radius: 6px;
   background: #fff;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 650;
   cursor: pointer;
 }
@@ -975,7 +975,7 @@
 .record-demo-note {
   margin: 13px 0 0;
   color: #94a0ad;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.5;
 }
 

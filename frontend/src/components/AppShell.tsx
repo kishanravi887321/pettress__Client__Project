@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { logoutFromBackend } from '../services/auth.api'
-import { listAgents } from '../services/agents.api'
+import { listAgentSummaries } from '../services/agents.api'
 
 const userEmailKey = 'train-info-user-email'
 
@@ -119,7 +119,7 @@ function AppShell({
 
   useEffect(() => {
     let isMounted = true
-    listAgents()
+    listAgentSummaries()
       .then((agents) => {
         if (isMounted) {
           setAgentCount(agents.length)

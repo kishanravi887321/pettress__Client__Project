@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import { Pencil, Plus, Wallet, X } from 'lucide-react'
+import { ChevronDown, Pencil, Plus, Wallet, X } from 'lucide-react'
 import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
@@ -78,6 +78,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const [status, setStatus] = useState<ExpenseStatus>('remaining')
   const [notice, setNotice] = useState('')
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null)
+  const [expandedExpenseId, setExpandedExpenseId] = useState<string | null>(null)
 
   useEffect(() => {
     let isMounted = true
@@ -560,69 +561,118 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
             <ul className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {categoryExpenses.map((expense) => {
                 const expenseEndDate = getDateAfter30Days(expense.date)
+                const isExpanded = expandedExpenseId === expense.id
+                const expenseDetailsId = `expense-details-${expense.id}`
                 return (
                   <li
                     key={expense.id}
-                    className="rounded-2xl border border-[#232E32]/8 bg-[#EBEBEC]/30 p-4"
+                    className="overflow-hidden rounded-2xl border border-[#232E32]/8 bg-[#EBEBEC]/30"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <strong className="text-sm font-bold text-[#232E32]">
-                        {expense.category === 'software'
-                          ? expense.name
-                          : expense.series}
-                      </strong>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-medium text-[#232E32]/55">
-                          {formatDate(expense.date)} → {formatDate(expenseEndDate)}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`Edit ${expense.category === 'software' ? expense.name : expense.series} expense`}
-                          onClick={() => editExpense(expense)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-3 py-1.5 text-xs font-semibold text-[#232E32] hover:border-[#1B47DB] hover:text-[#1B47DB]"
-                        >
-                          <Pencil className="h-3 w-3" />
-                          Edit
-                        </button>
-                      </div>
-                    </div>
-                    <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-[#232E32]/8 pt-3 text-xs">
-                      <div>
-                        <dt className="text-[#232E32]/55">Total</dt>
-                        <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
-                          {currencyFormatter.format(expense.totalAmount)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[#232E32]/55">Paid</dt>
-                        <dd className="mt-0.5 font-bold text-[#1B47DB] tabular-nums">
-                          {currencyFormatter.format(expense.paidAmount)}
-                        </dd>
-                      </div>
-                      {expense.category === 'software' ? (
-                        <div>
-                          <dt className="text-[#232E32]/55">Dues</dt>
-                          <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
-                            {currencyFormatter.format(expense.dues)}
-                          </dd>
-                        </div>
-                      ) : (
-                        <div>
-                          <dt className="text-[#232E32]/55">Status</dt>
-                          <dd className="mt-0.5">
-                            <span
-                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                expense.status === 'paid'
-                                  ? 'bg-[#1B47DB]/12 text-[#1B47DB]'
-                                  : 'bg-[#B26552]/14 text-[#B26552]'
-                              }`}
-                            >
-                              {expense.status === 'paid' ? 'Paid' : 'Remaining'}
+                    <div className="flex items-center gap-2 p-4">
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={expenseDetailsId}
+                        onClick={() =>
+                          setExpandedExpenseId((currentId) =>
+                            currentId === expense.id ? null : expense.id,
+                          )
+                        }
+                        className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+                      >
+                        <strong className="truncate text-sm font-bold text-[#232E32]">
+                          {expense.category === 'software' ? expense.name : expense.series}
+                        </strong>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <div className="text-right">
+                            <span className="block text-[11px] font-medium text-[#232E32]/55">
+                              {formatDate(expense.date)} → {formatDate(expenseEndDate)}
                             </span>
+                            <span className="mt-0.5 block text-xs font-bold text-[#232E32] tabular-nums">
+                              {currencyFormatter.format(expense.totalAmount)}
+                            </span>
+                          </div>
+                          <ChevronDown
+                            aria-hidden="true"
+                            className={`h-4 w-4 text-[#232E32]/50 transition-transform ${
+                              isExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Edit ${expense.category === 'software' ? expense.name : expense.series} expense`}
+                        onClick={() => editExpense(expense)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-3 py-1.5 text-xs font-semibold text-[#232E32] hover:border-[#1B47DB] hover:text-[#1B47DB]"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Edit
+                      </button>
+                    </div>
+                    <div
+                      id={expenseDetailsId}
+                      hidden={!isExpanded}
+                      className="border-t border-[#232E32]/8 bg-white/70 px-4 pb-4"
+                    >
+                      <dl className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                        <div>
+                          <dt className="text-[#232E32]/55">
+                            {expense.category === 'software' ? 'Software' : 'Series'}
+                          </dt>
+                          <dd className="mt-0.5 font-semibold text-[#232E32]">
+                            {expense.category === 'software' ? expense.name : expense.series}
                           </dd>
                         </div>
-                      )}
-                    </dl>
+                        <div>
+                          <dt className="text-[#232E32]/55">Start date</dt>
+                          <dd className="mt-0.5 font-semibold text-[#232E32]">
+                            {formatDate(expense.date)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">End date</dt>
+                          <dd className="mt-0.5 font-semibold text-[#232E32]">
+                            {formatDate(expenseEndDate)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">Total</dt>
+                          <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
+                            {currencyFormatter.format(expense.totalAmount)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">Paid</dt>
+                          <dd className="mt-0.5 font-bold text-[#1B47DB] tabular-nums">
+                            {currencyFormatter.format(expense.paidAmount)}
+                          </dd>
+                        </div>
+                        {expense.category === 'software' ? (
+                          <div>
+                            <dt className="text-[#232E32]/55">Dues</dt>
+                            <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
+                              {currencyFormatter.format(expense.dues)}
+                            </dd>
+                          </div>
+                        ) : (
+                          <div>
+                            <dt className="text-[#232E32]/55">Status</dt>
+                            <dd className="mt-0.5">
+                              <span
+                                className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                  expense.status === 'paid'
+                                    ? 'bg-[#1B47DB]/12 text-[#1B47DB]'
+                                    : 'bg-[#B26552]/14 text-[#B26552]'
+                                }`}
+                              >
+                                {expense.status === 'paid' ? 'Paid' : 'Remaining'}
+                              </span>
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                    </div>
                   </li>
                 )
               })}

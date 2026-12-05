@@ -25,3 +25,21 @@ export type Agent = {
   phone: string
   records: AgentRecord[]
 }
+
+export type AgentSummary = {
+  id: string
+  name: string
+  phone: string
+  totalRecords: number
+  totalVolume: number
+  totalDues: number
+  totalProfit: number
+}
+
+export type AgentRecordPage = {
+  records: AgentRecord[]
+  page: number
+  pageSize: number
+  totalRecords: number
+  totalPages: number
+}

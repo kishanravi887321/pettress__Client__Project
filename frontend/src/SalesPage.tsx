@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import { Pencil, Phone, Plus, Receipt, X } from 'lucide-react'
+import { ChevronDown, Pencil, Phone, Plus, Receipt, X } from 'lucide-react'
 import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
@@ -79,6 +79,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
   const [status, setStatus] = useState<SaleStatus>('remaining')
   const [notice, setNotice] = useState('')
   const [editingSaleId, setEditingSaleId] = useState<string | null>(null)
+  const [expandedSaleId, setExpandedSaleId] = useState<string | null>(null)
 
   useEffect(() => {
     let isMounted = true
@@ -623,34 +624,50 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
             <ul className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {categorySales.map((sale) => {
                 const saleEndDate = getDateAfter30Days(sale.date)
+                const isExpanded = expandedSaleId === sale.id
+                const saleDetailsId = `sale-details-${sale.id}`
                 return (
                   <li
                     key={sale.id}
-                    className="rounded-2xl border border-[#232E32]/8 bg-[#EBEBEC]/30 p-4"
+                    className="overflow-hidden rounded-2xl border border-[#232E32]/8 bg-[#EBEBEC]/30"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-bold text-[#232E32]">
-                          {sale.customerName}
-                        </p>
-                        <a
-                          href={`tel:${sale.customerPhone.replace(/[^\d+]/g, '')}`}
-                          className="inline-flex items-center gap-1 text-xs text-[#232E32]/65 hover:text-[#1B47DB]"
-                        >
-                          <Phone className="h-3 w-3" />
-                          {sale.customerPhone}
-                        </a>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs font-bold text-[#1B47DB]">
-                          {sale.category === 'software'
-                            ? sale.name
-                            : sale.series}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[#232E32]/55">
-                          {formatDate(sale.date)} → {formatDate(saleEndDate)}
-                        </p>
-                      </div>
+                    <div className="flex items-center gap-2 p-4">
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={saleDetailsId}
+                        onClick={() =>
+                          setExpandedSaleId((currentId) =>
+                            currentId === sale.id ? null : sale.id,
+                          )
+                        }
+                        className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-[#232E32]">
+                            {sale.customerName}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs font-semibold text-[#1B47DB]">
+                            {sale.category === 'software' ? sale.name : sale.series}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <div className="text-right">
+                            <p className="text-[11px] text-[#232E32]/55">
+                              {formatDate(sale.date)} → {formatDate(saleEndDate)}
+                            </p>
+                            <p className="mt-0.5 text-xs font-bold text-[#232E32] tabular-nums">
+                              {currencyFormatter.format(sale.totalAmount)}
+                            </p>
+                          </div>
+                          <ChevronDown
+                            aria-hidden="true"
+                            className={`h-4 w-4 text-[#232E32]/50 transition-transform ${
+                              isExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </div>
+                      </button>
                       <button
                         type="button"
                         aria-label={`Edit sale for ${sale.customerName}`}
@@ -662,43 +679,75 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       </button>
                     </div>
 
-                    <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-[#232E32]/8 pt-3 text-xs">
-                      <div>
-                        <dt className="text-[#232E32]/55">Total</dt>
-                        <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
-                          {currencyFormatter.format(sale.totalAmount)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[#232E32]/55">Paid</dt>
-                        <dd className="mt-0.5 font-bold text-[#1B47DB] tabular-nums">
-                          {currencyFormatter.format(sale.paidAmount)}
-                        </dd>
-                      </div>
-                      {sale.category === 'software' ? (
+                    <div
+                      id={saleDetailsId}
+                      hidden={!isExpanded}
+                      className="border-t border-[#232E32]/8 bg-white/70 px-4 pb-4"
+                    >
+                      <a
+                        href={`tel:${sale.customerPhone.replace(/[^\d+]/g, '')}`}
+                        className="mt-3 inline-flex items-center gap-1 text-xs text-[#232E32]/65 hover:text-[#1B47DB]"
+                      >
+                        <Phone className="h-3 w-3" />
+                        {sale.customerPhone}
+                      </a>
+                      <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-[#232E32]/8 pt-3 text-xs sm:grid-cols-3">
                         <div>
-                          <dt className="text-[#232E32]/55">Dues</dt>
-                          <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
-                            {currencyFormatter.format(sale.dues)}
+                          <dt className="text-[#232E32]/55">Customer</dt>
+                          <dd className="mt-0.5 font-semibold text-[#232E32]">
+                            {sale.customerName}
                           </dd>
                         </div>
-                      ) : (
                         <div>
-                          <dt className="text-[#232E32]/55">Status</dt>
-                          <dd className="mt-0.5">
-                            <span
-                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                sale.status === 'paid'
-                                  ? 'bg-[#1B47DB]/12 text-[#1B47DB]'
-                                  : 'bg-[#B26552]/14 text-[#B26552]'
-                              }`}
-                            >
+                          <dt className="text-[#232E32]/55">
+                            {sale.category === 'software' ? 'Software' : 'Series'}
+                          </dt>
+                          <dd className="mt-0.5 font-semibold text-[#232E32]">
+                            {sale.category === 'software' ? sale.name : sale.series}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">Sale date</dt>
+                          <dd className="mt-0.5 font-semibold text-[#232E32]">
+                            {formatDate(sale.date)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">End date</dt>
+                          <dd className="mt-0.5 font-semibold text-[#232E32]">
+                            {formatDate(saleEndDate)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">Total</dt>
+                          <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
+                            {currencyFormatter.format(sale.totalAmount)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">Paid</dt>
+                          <dd className="mt-0.5 font-bold text-[#1B47DB] tabular-nums">
+                            {currencyFormatter.format(sale.paidAmount)}
+                          </dd>
+                        </div>
+                        {sale.category === 'software' ? (
+                          <div>
+                            <dt className="text-[#232E32]/55">Dues</dt>
+                            <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
+                              {currencyFormatter.format(sale.dues)}
+                            </dd>
+                          </div>
+                        ) : (
+                          <div>
+                            <dt className="text-[#232E32]/55">Status</dt>
+                            <dd className="mt-0.5 font-semibold text-[#232E32]">
                               {sale.status === 'paid' ? 'Paid' : 'Remaining'}
-                            </span>
-                          </dd>
-                        </div>
-                      )}
-                    </dl>
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                    </div>
+
                   </li>
                 )
               })}

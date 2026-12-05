@@ -1,4 +1,4 @@
-import type { Agent, AgentRecord } from '../agents'
+import type { Agent, AgentRecord, AgentRecordPage, AgentSummary, JourneyQuota } from '../agents'
 import { authenticatedApiFetch } from './auth.api'
 
 const validQuotas = new Set([
@@ -55,6 +55,39 @@ function isAgent(value: unknown): value is Agent {
     && value.records.every(isAgentRecord)
 }
 
+function isAgentSummary(value: unknown): value is AgentSummary {
+  return isRecord(value)
+    && typeof value.id === 'string'
+    && typeof value.name === 'string'
+    && typeof value.phone === 'string'
+    && typeof value.totalRecords === 'number'
+    && Number.isInteger(value.totalRecords)
+    && value.totalRecords >= 0
+    && typeof value.totalVolume === 'number'
+    && Number.isFinite(value.totalVolume)
+    && value.totalVolume >= 0
+    && typeof value.totalDues === 'number'
+    && Number.isFinite(value.totalDues)
+    && value.totalDues >= 0
+    && typeof value.totalProfit === 'number'
+    && Number.isFinite(value.totalProfit)
+    && value.totalProfit >= 0
+}
+
+function isAgentRecordPage(value: unknown): value is AgentRecordPage {
+  return isRecord(value)
+    && Array.isArray(value.records)
+    && value.records.every(isAgentRecord)
+    && typeof value.page === 'number'
+    && Number.isInteger(value.page)
+    && typeof value.pageSize === 'number'
+    && Number.isInteger(value.pageSize)
+    && typeof value.totalRecords === 'number'
+    && Number.isInteger(value.totalRecords)
+    && typeof value.totalPages === 'number'
+    && Number.isInteger(value.totalPages)
+}
+
 async function readPayload(response: Response): Promise<unknown> {
   try {
     return await response.json()
@@ -92,6 +125,64 @@ export async function listAgents(): Promise<Agent[]> {
   return payload.data.agents
 }
 
+export async function listAgentSummaries(): Promise<AgentSummary[]> {
+  const response = await authenticatedApiFetch('/agents/summaries')
+  const payload = await readPayload(response)
+
+  if (!response.ok) {
+    throw new Error(getErrorMessage(payload))
+  }
+  if (
+    !isRecord(payload)
+    || !isRecord(payload.data)
+    || !Array.isArray(payload.data.agents)
+    || !payload.data.agents.every(isAgentSummary)
+  ) {
+    throw new Error('The server returned invalid agent summary data.')
+  }
+
+  return payload.data.agents
+}
+
+export async function getAgentSummary(agentId: string): Promise<AgentSummary> {
+  const response = await authenticatedApiFetch(
+    `/agents/${encodeURIComponent(agentId)}/summary`,
+  )
+  const payload = await readPayload(response)
+
+  if (!response.ok) {
+    throw new Error(getErrorMessage(payload))
+  }
+  if (!isRecord(payload) || !isRecord(payload.data) || !isAgentSummary(payload.data.agent)) {
+    throw new Error('The server returned invalid agent summary data.')
+  }
+
+  return payload.data.agent
+}
+
+export async function listAgentRecords(
+  agentId: string,
+  options: { page: number; quota?: JourneyQuota | 'all' },
+): Promise<AgentRecordPage> {
+  const searchParams = new URLSearchParams({ page: String(options.page) })
+  if (options.quota && options.quota !== 'all') {
+    searchParams.set('quota', options.quota)
+  }
+  const response = await authenticatedApiFetch(
+    `/agents/${encodeURIComponent(agentId)}/records?${searchParams.toString()}`,
+  )
+  const payload = await readPayload(response)
+
+  if (!response.ok) {
+    throw new Error(getErrorMessage(payload))
+  }
+  if (!isRecord(payload) || !isRecord(payload.data) || !isAgentRecordPage(payload.data)) {
+    throw new Error('The server returned invalid journey record data.')
+  }
+
+  return payload.data
+}
+
 export async function createAgent(name: string, phone: string): Promise<Agent> {
   const response = await authenticatedApiFetch('/agents', {
     method: 'POST',
@@ -108,6 +199,48 @@ export async function createAgent(name: string, phone: string): Promise<Agent> {
   }
 
   return payload.data.agent
+}
+
+async function saveAgentRecord(
+  path: string,
+  method: 'POST' | 'PUT',
+  record: AgentRecord,
+): Promise<AgentRecord> {
+  const response = await authenticatedApiFetch(path, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(record),
+  })
+  const payload = await readPayload(response)
+
+  if (!response.ok) {
+    throw new Error(getErrorMessage(payload))
+  }
+  if (!isRecord(payload) || !isRecord(payload.data) || !isAgentRecord(payload.data.record)) {
+    throw new Error('The server returned invalid journey record data.')
+  }
+
+  return payload.data.record
+}
+
+export function createAgentRecord(agentId: string, record: AgentRecord): Promise<AgentRecord> {
+  return saveAgentRecord(
+    `/agents/${encodeURIComponent(agentId)}/records`,
+    'POST',
+    record,
+  )
+}
+
+export function updateAgentRecord(
+  agentId: string,
+  recordId: string,
+  record: AgentRecord,
+): Promise<AgentRecord> {
+  return saveAgentRecord(
+    `/agents/${encodeURIComponent(agentId)}/records/${encodeURIComponent(recordId)}`,
+    'PUT',
+    record,
+  )
 }
 
 export async function updateAgent(agent: Agent): Promise<Agent> {

@@ -1,9 +1,14 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Phone, Plus, Users, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, ChevronDown, Phone, Plus, Users, X } from 'lucide-react'
 import AppShell from './components/AppShell'
-import type { Agent } from './agents'
-import { createAgent, listAgents } from './services/agents.api'
+import type { AgentRecordPage, AgentSummary } from './agents'
+import { formatDate } from './dates'
+import {
+  createAgent,
+  listAgentRecords,
+  listAgentSummaries,
+} from './services/agents.api'
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
@@ -12,7 +17,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 })
 
 function AgentsDashboardPage() {
-  const [agents, setAgents] = useState<Agent[]>([])
+  const [agents, setAgents] = useState<AgentSummary[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -20,10 +25,18 @@ function AgentsDashboardPage() {
   const [phone, setPhone] = useState('')
   const [notice, setNotice] = useState('')
   const [isAddFormOpen, setIsAddFormOpen] = useState(false)
+  const [expandedAgentId, setExpandedAgentId] = useState<string | null>(null)
+  const [expandedRecords, setExpandedRecords] = useState<
+    Record<string, AgentRecordPage>
+  >({})
+  const [recordLoadError, setRecordLoadError] = useState('')
+  const [loadingRecordAgentId, setLoadingRecordAgentId] = useState<string | null>(
+    null,
+  )
 
   useEffect(() => {
     let isMounted = true
-    listAgents()
+    listAgentSummaries()
       .then((loadedAgents) => {
         if (isMounted) {
           setAgents(loadedAgents)
@@ -55,17 +68,36 @@ function AgentsDashboardPage() {
   }, [agents, searchQuery])
 
   const summary = useMemo(() => {
-    const totalRecords = agents.reduce((s, a) => s + a.records.length, 0)
-    const totalVolume = agents.reduce(
-      (s, a) => s + a.records.reduce((rs, r) => rs + r.totalAmount, 0),
-      0,
-    )
-    const totalDues = agents.reduce(
-      (s, a) => s + a.records.reduce((rs, r) => rs + r.remainingDues, 0),
-      0,
-    )
+    const totalRecords = agents.reduce((sum, agent) => sum + agent.totalRecords, 0)
+    const totalVolume = agents.reduce((sum, agent) => sum + agent.totalVolume, 0)
+    const totalDues = agents.reduce((sum, agent) => sum + agent.totalDues, 0)
     return { totalRecords, totalVolume, totalDues }
   }, [agents])
+
+  async function toggleAgentRecords(agentId: string) {
+    if (expandedAgentId === agentId) {
+      setExpandedAgentId(null)
+      return
+    }
+
+    setExpandedAgentId(agentId)
+    setRecordLoadError('')
+    if (expandedRecords[agentId]) {
+      return
+    }
+
+    setLoadingRecordAgentId(agentId)
+    try {
+      const page = await listAgentRecords(agentId, { page: 1 })
+      setExpandedRecords((current) => ({ ...current, [agentId]: page }))
+    } catch (error) {
+      setRecordLoadError(
+        error instanceof Error ? error.message : 'Unable to load journey records.',
+      )
+    } finally {
+      setLoadingRecordAgentId(null)
+    }
+  }
 
   async function handleAddAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -85,7 +117,18 @@ function AgentsDashboardPage() {
     setIsSaving(true)
     try {
       const newAgent = await createAgent(trimmedName, phone.trim())
-      setAgents((currentAgents) => [...currentAgents, newAgent])
+      setAgents((currentAgents) => [
+        ...currentAgents,
+        {
+          id: newAgent.id,
+          name: newAgent.name,
+          phone: newAgent.phone,
+          totalRecords: 0,
+          totalVolume: 0,
+          totalDues: 0,
+          totalProfit: 0,
+        },
+      ])
       setName('')
       setPhone('')
       setNotice('')
@@ -280,60 +323,176 @@ function AgentsDashboardPage() {
                 </thead>
                 <tbody className="divide-y divide-[#232E32]/6 text-sm">
                   {filteredAgents.map((agent) => {
-                    const dues = agent.records.reduce(
-                      (s, r) => s + r.remainingDues,
-                      0,
-                    )
+                    const recordPage = expandedRecords[agent.id]
                     return (
-                      <tr
-                        key={agent.id}
-                        className="transition-colors hover:bg-[#EBEBEC]/35"
-                      >
-                        <td className="py-3.5 pr-4">
-                          <Link
-                            to={`/agents/${agent.id}`}
-                            className="flex items-center gap-3 font-semibold text-[#232E32] hover:text-[#1B47DB]"
-                          >
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1B47DB]/10 text-xs font-bold text-[#1B47DB]">
-                              {agent.name.charAt(0).toUpperCase()}
-                            </span>
-                            {agent.name}
-                          </Link>
-                        </td>
-                        <td className="py-3.5 pr-4">
-                          <a
-                            href={`tel:${agent.phone.replace(/[^\d+]/g, '')}`}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#232E32]/75 hover:text-[#1B47DB]"
-                          >
-                            <Phone className="h-3.5 w-3.5 text-[#232E32]/45" />
-                            {agent.phone}
-                          </a>
-                        </td>
-                        <td className="py-3.5 pr-4 text-xs font-semibold text-[#232E32] tabular-nums">
-                          {agent.records.length}{' '}
-                          {agent.records.length === 1 ? 'record' : 'records'}
-                        </td>
-                        <td className="py-3.5 pr-4 text-xs font-semibold tabular-nums">
-                          {dues > 0 ? (
-                            <span className="rounded-full bg-[#B26552]/14 px-2.5 py-1 text-[#B26552]">
-                              {currencyFormatter.format(dues)}
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-[#1B47DB]/10 px-2.5 py-1 text-[#1B47DB]">
-                              Paid
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 text-right">
-                          <Link
-                            to={`/agents/${agent.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[#232E32]/12 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
-                          >
-                            View details
-                            <ArrowUpRight className="h-3.5 w-3.5" />
-                          </Link>
-                        </td>
-                      </tr>
+                      <Fragment key={agent.id}>
+                        <tr className="transition-colors hover:bg-[#EBEBEC]/35">
+                          <td className="py-3.5 pr-4">
+                            <button
+                              type="button"
+                              aria-expanded={expandedAgentId === agent.id}
+                              aria-controls={`agent-records-${agent.id}`}
+                              onClick={() => toggleAgentRecords(agent.id)}
+                              className="flex items-center gap-3 text-left font-semibold text-[#232E32] hover:text-[#1B47DB]"
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1B47DB]/10 text-xs font-bold text-[#1B47DB]">
+                                {agent.name.charAt(0).toUpperCase()}
+                              </span>
+                              <span>{agent.name}</span>
+                              <ChevronDown
+                                aria-hidden="true"
+                                className={`h-4 w-4 text-[#232E32]/50 transition-transform ${
+                                  expandedAgentId === agent.id ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          </td>
+                          <td className="py-3.5 pr-4">
+                            <a
+                              href={`tel:${agent.phone.replace(/[^\d+]/g, '')}`}
+                              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#232E32]/75 hover:text-[#1B47DB]"
+                            >
+                              <Phone className="h-3.5 w-3.5 text-[#232E32]/45" />
+                              {agent.phone}
+                            </a>
+                          </td>
+                          <td className="py-3.5 pr-4 text-xs font-semibold text-[#232E32] tabular-nums">
+                            {agent.totalRecords}{' '}
+                            {agent.totalRecords === 1 ? 'record' : 'records'}
+                          </td>
+                          <td className="py-3.5 pr-4 text-xs font-semibold tabular-nums">
+                            {agent.totalDues > 0 ? (
+                              <span className="rounded-full bg-[#B26552]/14 px-2.5 py-1 text-[#B26552]">
+                                {currencyFormatter.format(agent.totalDues)}
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-[#1B47DB]/10 px-2.5 py-1 text-[#1B47DB]">
+                                Paid
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 text-right">
+                            <Link
+                              to={`/agents/${agent.id}`}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[#232E32]/12 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
+                            >
+                              View details
+                              <ArrowUpRight className="h-3.5 w-3.5" />
+                            </Link>
+                          </td>
+                        </tr>
+                        <tr id={`agent-records-${agent.id}`} hidden={expandedAgentId !== agent.id}>
+                          <td colSpan={5} className="bg-[#EBEBEC]/25 px-4 py-4">
+                            {loadingRecordAgentId === agent.id ? (
+                              <p className="text-xs text-[#232E32]/60">
+                                Loading journey records...
+                              </p>
+                            ) : recordLoadError ? (
+                              <p role="alert" className="text-xs font-medium text-[#B26552]">
+                                {recordLoadError}
+                              </p>
+                            ) : recordPage && recordPage.records.length > 0 ? (
+                              <div className="grid gap-3 sm:grid-cols-2">
+                                {recordPage.records.map((record) => (
+                                  <article
+                                    key={record.id}
+                                    className="rounded-xl border border-[#232E32]/8 bg-white p-3"
+                                  >
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                      <div>
+                                        <p className="text-xs font-bold text-[#232E32]">
+                                          PNR {record.pnr}
+                                        </p>
+                                        <p className="mt-1 flex items-center gap-1 text-xs text-[#232E32]/70">
+                                          {record.from}
+                                          <ArrowRight className="h-3 w-3 text-[#1B47DB]" />
+                                          {record.to}
+                                        </p>
+                                      </div>
+                                      <span className="text-xs font-medium text-[#232E32]/60">
+                                        {formatDate(record.journeyDate)}
+                                      </span>
+                                    </div>
+                                    <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-[#232E32]/8 pt-3 text-xs sm:grid-cols-3">
+                                      <div>
+                                        <dt className="text-[#232E32]/55">Passengers</dt>
+                                        <dd className="mt-0.5 font-semibold text-[#232E32]">
+                                          {record.passengerCount}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[#232E32]/55">Quota</dt>
+                                        <dd className="mt-0.5 font-semibold text-[#232E32]">
+                                          {record.quota}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[#232E32]/55">Payment method</dt>
+                                        <dd className="mt-0.5 font-semibold text-[#232E32]">
+                                          {record.paymentMethod}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[#232E32]/55">Fare</dt>
+                                        <dd className="mt-0.5 font-semibold text-[#232E32] tabular-nums">
+                                          {currencyFormatter.format(record.farePrice)}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[#232E32]/55">Total</dt>
+                                        <dd className="mt-0.5 font-semibold text-[#232E32] tabular-nums">
+                                          {currencyFormatter.format(record.totalAmount)}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[#232E32]/55">Received</dt>
+                                        <dd className="mt-0.5 font-semibold text-[#1B47DB] tabular-nums">
+                                          {currencyFormatter.format(record.paymentReceived)}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[#232E32]/55">Remaining dues</dt>
+                                        <dd className="mt-0.5 font-semibold text-[#B26552] tabular-nums">
+                                          {currencyFormatter.format(record.remainingDues)}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[#232E32]/55">Profit</dt>
+                                        <dd className="mt-0.5 font-semibold text-[#232E32] tabular-nums">
+                                          {record.paymentReceived < record.totalAmount
+                                            ? 'Pending'
+                                            : currencyFormatter.format(record.profit)}
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[#232E32]/55">Payment status</dt>
+                                        <dd className="mt-0.5 font-semibold text-[#232E32]">
+                                          {record.paymentStatus === 'paid' ? 'Paid' : 'Remaining'}
+                                        </dd>
+                                      </div>
+                                    </dl>
+                                  </article>
+                                ))}
+                                {recordPage.totalRecords > recordPage.records.length && (
+                                  <p className="text-xs text-[#232E32]/60 sm:col-span-2">
+                                    Showing the first {recordPage.records.length} of{' '}
+                                    {recordPage.totalRecords} journeys. Open the profile to
+                                    browse all pages.
+                                  </p>
+                                )}
+                              </div>
+                            ) : recordPage ? (
+                              <p className="text-xs text-[#232E32]/60">
+                                No journey records have been added for this agent yet.
+                              </p>
+                            ) : (
+                              <p className="text-xs text-[#232E32]/60">
+                                Journey records are unavailable.
+                              </p>
+                            )}
+                          </td>
+                        </tr>
+                      </Fragment>
                     )
                   })}
                 </tbody>

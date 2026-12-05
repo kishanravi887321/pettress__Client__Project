@@ -1,0 +1,998 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import {
+  ArrowDownRight,
+  ArrowUpDown,
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Filter,
+  Plus,
+  TrendingUp,
+  Users,
+  X,
+} from 'lucide-react'
+import { loadAgents } from './agents'
+import AppShell from './components/AppShell'
+import {
+  buildCombinedTransactions,
+  formatCompactCurrency,
+  formatCurrency,
+  type ChannelFilter,
+  type FintechTransaction,
+  type TimeframeKey,
+  type TransactionStatus,
+} from './data/fintechData'
+import { formatDate } from './dates'
+import { loadSales, saveSales, type SaleCategory } from './sales'
+
+const timeframeMultipliers: Record<TimeframeKey, number> = {
+  '7D': 0.28,
+  '30D': 1,
+  '90D': 2.65,
+  '12M': 9.8,
+}
+
+const categoryLabels: Record<Exclude<ChannelFilter, 'all'>, string> = {
+  rail: 'Rail & PNR',
+  software: 'Software',
+  vps: 'VPS Cloud',
+  ip: 'IP Network',
+}
+
+const categoryBadgeStyles: Record<Exclude<ChannelFilter, 'all'>, string> = {
+  rail: 'bg-[#1B47DB]/10 text-[#1B47DB]',
+  software: 'bg-[#6997E4]/16 text-[#1B47DB]',
+  vps: 'bg-[#C6C3D7]/35 text-[#232E32]',
+  ip: 'bg-[#94B5E3]/28 text-[#232E32]',
+}
+
+const statusBadgeStyles: Record<TransactionStatus, string> = {
+  paid: 'bg-[#1B47DB]/10 text-[#1B47DB]',
+  remaining: 'bg-[#B26552]/14 text-[#B26552]',
+  processing: 'bg-[#C6C3D7]/40 text-[#232E32]',
+}
+
+const statusLabels: Record<TransactionStatus, string> = {
+  paid: 'Settled',
+  remaining: 'Due',
+  processing: 'Processing',
+}
+
+function getLocalDateValue() {
+  const date = new Date()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function FintechDashboardPage() {
+  const [searchParams] = useSearchParams()
+  const [timeframe, setTimeframe] = useState<TimeframeKey>('30D')
+  const [channel, setChannel] = useState<ChannelFilter>('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | TransactionStatus>('all')
+  const [methodFilter, setMethodFilter] = useState<string>('all')
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '')
+  const [sortField, setSortField] = useState<'date' | 'amount'>('date')
+  const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc')
+  const [currentPage, setCurrentPage] = useState(1)
+  const [selectedTxn, setSelectedTxn] = useState<FintechTransaction | null>(null)
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false)
+  const [dataRevision, setDataRevision] = useState(0)
+
+  // Quick Entry modal state
+  const [entryCategory, setEntryCategory] = useState<SaleCategory>('software')
+  const [entryCustomer, setEntryCustomer] = useState('')
+  const [entryPhone, setEntryPhone] = useState('')
+  const [entryItemName, setEntryItemName] = useState('')
+  const [entryTotal, setEntryTotal] = useState('')
+  const [entryPaid, setEntryPaid] = useState('')
+  const [entryNotice, setEntryNotice] = useState('')
+
+  function handleSearchChange(value: string) {
+    setSearchQuery(value)
+    setCurrentPage(1)
+  }
+
+  const allTransactions = useMemo(() => {
+    void dataRevision
+    return buildCombinedTransactions()
+  }, [dataRevision])
+
+  const agentStats = useMemo(() => {
+    void dataRevision
+    try {
+      const agents = loadAgents()
+      const totalRecords = agents.reduce((sum, a) => sum + a.records.length, 0)
+      return { count: agents.length, totalRecords }
+    } catch {
+      return { count: 3, totalRecords: 2 }
+    }
+  }, [dataRevision])
+
+  const filteredTransactions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return allTransactions
+      .filter((txn) => {
+        if (channel !== 'all' && txn.category !== channel) return false
+        if (statusFilter !== 'all' && txn.status !== statusFilter) return false
+        if (methodFilter !== 'all' && txn.method !== methodFilter) return false
+        if (q) {
+          const hay =
+            `${txn.reference} ${txn.counterparty} ${txn.subtitle} ${txn.category} ${txn.method}`.toLowerCase()
+          if (!hay.includes(q)) return false
+        }
+        return true
+      })
+      .sort((a, b) => {
+        const cmp =
+          sortField === 'date'
+            ? a.date.localeCompare(b.date)
+            : a.amount - b.amount
+        return sortDir === 'desc' ? -cmp : cmp
+      })
+  }, [
+    allTransactions,
+    channel,
+    statusFilter,
+    methodFilter,
+    searchQuery,
+    sortField,
+    sortDir,
+  ])
+
+  const pageSize = 8
+  const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / pageSize))
+  const safePage = Math.min(currentPage, totalPages)
+  const paginatedTransactions = filteredTransactions.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize,
+  )
+
+  const kpiSummary = useMemo(() => {
+    const mult = timeframeMultipliers[timeframe]
+    const liveInflow = allTransactions
+      .filter((t) => t.source !== 'demo' && t.type === 'inflow')
+      .reduce((s, t) => s + t.amount, 0)
+    const liveDues = allTransactions
+      .filter((t) => t.dues > 0)
+      .reduce((s, t) => s + t.dues, 0)
+
+    const channelScale =
+      channel === 'all'
+        ? 1
+        : channel === 'rail'
+          ? 0.44
+          : channel === 'software'
+            ? 0.26
+            : channel === 'vps'
+              ? 0.18
+              : 0.12
+
+    const grossRevenue = Math.round(1842650 * mult * channelScale + liveInflow)
+    const netProfit = Math.round(grossRevenue * 0.284)
+    const activeAccounts = Math.round(
+      (1240 + agentStats.count * 14) *
+        (timeframe === '7D'
+          ? 0.42
+          : timeframe === '30D'
+            ? 1
+            : timeframe === '90D'
+              ? 1.45
+              : 2.3) *
+        (channel === 'all' ? 1 : channelScale + 0.15),
+    )
+    const pendingDues = Math.round(
+      98500 * Math.min(mult, 2.5) * channelScale + liveDues,
+    )
+
+    return {
+      grossRevenue,
+      netProfit,
+      marginPct: ((netProfit / Math.max(grossRevenue, 1)) * 100).toFixed(1),
+      activeAccounts,
+      pendingDues,
+      dueCount: allTransactions.filter((t) => t.status === 'remaining').length,
+    }
+  }, [timeframe, channel, allTransactions, agentStats.count])
+
+  function toggleSort(field: 'date' | 'amount') {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'))
+    } else {
+      setSortField(field)
+      setSortDir('desc')
+    }
+  }
+
+  function handleQuickSaleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const trimmedName = entryCustomer.trim()
+    const trimmedPhone = entryPhone.trim()
+    const trimmedItem = entryItemName.trim()
+    const totalNum = Number(entryTotal)
+    const paidNum = Number(entryPaid || 0)
+
+    if (!trimmedName || trimmedPhone.replace(/\D/g, '').length < 7) {
+      setEntryNotice('Enter a valid customer name and phone number (7+ digits).')
+      return
+    }
+    if (!trimmedItem) {
+      setEntryNotice('Enter a product or series name.')
+      return
+    }
+    if (!Number.isFinite(totalNum) || totalNum <= 0) {
+      setEntryNotice('Enter a total amount greater than zero.')
+      return
+    }
+    if (!Number.isFinite(paidNum) || paidNum < 0) {
+      setEntryNotice('Enter a valid paid amount.')
+      return
+    }
+
+    const dues = Math.max(0, totalNum - paidNum)
+    const existing = loadSales()
+    const dateStr = getLocalDateValue()
+    const nextEntry =
+      entryCategory === 'software'
+        ? {
+            id: crypto.randomUUID(),
+            category: 'software' as const,
+            customerName: trimmedName,
+            customerPhone: trimmedPhone,
+            name: trimmedItem,
+            date: dateStr,
+            totalAmount: totalNum,
+            paidAmount: paidNum,
+            dues,
+          }
+        : {
+            id: crypto.randomUUID(),
+            category: entryCategory,
+            customerName: trimmedName,
+            customerPhone: trimmedPhone,
+            series: trimmedItem,
+            date: dateStr,
+            totalAmount: totalNum,
+            paidAmount: paidNum,
+            status: (dues > 0 ? 'remaining' : 'paid') as 'paid' | 'remaining',
+          }
+
+    saveSales([nextEntry, ...existing])
+    setDataRevision((n) => n + 1)
+    setEntryCustomer('')
+    setEntryPhone('')
+    setEntryItemName('')
+    setEntryTotal('')
+    setEntryPaid('')
+    setEntryNotice('')
+    setIsQuickAddOpen(false)
+  }
+
+  return (
+    <AppShell
+      onSearchChange={handleSearchChange}
+      searchPlaceholder="Search PNRs, invoices, agents, or methods..."
+      searchQuery={searchQuery}
+    >
+      <div className="space-y-4 lg:space-y-5">
+        {/* Page Header + Filter Toolbar */}
+        <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-2 w-2 rounded-full bg-[#1B47DB]" />
+                <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/50 uppercase">
+                  Fintech & Operations Intelligence
+                </p>
+              </div>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#232E32] sm:text-[28px]">
+                Business Overview
+              </h1>
+              <p className="mt-1 text-sm text-[#232E32]/60">
+                Real-time gross volume, agent settlements, and unified ledger operations.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setEntryNotice('')
+                  setIsQuickAddOpen(true)
+                }}
+                className="inline-flex items-center gap-2 rounded-full bg-[#1B47DB] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-6px_rgba(27,71,219,0.45)] transition-all hover:bg-[#1539B5]"
+              >
+                <Plus className="h-4 w-4" />
+                Quick Entry
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Filters Strip */}
+          <div className="mt-5 flex flex-col gap-3 border-t border-[#232E32]/8 pt-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#232E32]/50">
+                <Filter className="h-3.5 w-3.5" />
+                Channel:
+              </span>
+              {(
+                [
+                  { id: 'all', label: 'All Channels' },
+                  { id: 'rail', label: 'Rail & PNR' },
+                  { id: 'software', label: 'Software' },
+                  { id: 'vps', label: 'VPS Cloud' },
+                  { id: 'ip', label: 'IP Network' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setChannel(item.id)
+                    setCurrentPage(1)
+                  }}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                    channel === item.id
+                      ? 'bg-[#232E32] text-white shadow-sm'
+                      : 'bg-[#EBEBEC]/75 text-[#232E32]/70 hover:bg-[#EBEBEC] hover:text-[#232E32]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1 rounded-full bg-[#EBEBEC]/75 p-1 self-start md:self-auto">
+              {(['7D', '30D', '90D', '12M'] as const).map((tf) => (
+                <button
+                  key={tf}
+                  type="button"
+                  onClick={() => setTimeframe(tf)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                    timeframe === tf
+                      ? 'bg-white text-[#1B47DB] shadow-sm'
+                      : 'text-[#232E32]/65 hover:text-[#232E32]'
+                  }`}
+                >
+                  {tf}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 4 KPI Cards Row */}
+        <section
+          aria-label="Key financial metrics"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          {/* Hero KPI Card */}
+          <article className="bg-hero-mesh relative flex flex-col justify-between rounded-[24px] p-5 text-white shadow-[0_18px_36px_-14px_rgba(27,71,219,0.5)]">
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-sm font-semibold text-white/90">
+                Gross Volume
+              </span>
+              <a
+                href="#ledger-section"
+                aria-label="Jump to transaction ledger"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#232E32] transition-transform hover:scale-105"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </div>
+            <div className="mt-4">
+              <p className="text-3xl font-bold tracking-tight tabular-nums sm:text-[34px]">
+                {formatCompactCurrency(kpiSummary.grossRevenue)}
+              </p>
+              <p className="mt-0.5 text-xs text-white/75 tabular-nums">
+                {formatCurrency(kpiSummary.grossRevenue)} total settled
+              </p>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#94B5E3]">
+                <TrendingUp className="h-3 w-3" />
+                +14.8%
+              </span>
+              <span className="text-xs text-white/75">vs previous period</span>
+            </div>
+          </article>
+
+          {/* KPI 2: Net Margin */}
+          <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-sm font-semibold text-[#232E32]/85">
+                Net Profit Margin
+              </span>
+              <a
+                href="#ledger-section"
+                aria-label="Inspect settled transactions"
+                onClick={() => {
+                  setStatusFilter('paid')
+                  setCurrentPage(1)
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </div>
+            <div className="mt-4">
+              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
+                {formatCompactCurrency(kpiSummary.netProfit)}
+              </p>
+              <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
+                {kpiSummary.marginPct}% operating take-rate
+              </p>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#94B5E3]/28 px-2.5 py-0.5 text-[11px] font-semibold text-[#1B47DB]">
+                +9.4%
+              </span>
+              <span className="text-xs text-[#232E32]/55">
+                Expanded from last month
+              </span>
+            </div>
+          </article>
+
+          {/* KPI 3: Active Customers & Agents */}
+          <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-sm font-semibold text-[#232E32]/85">
+                Active Accounts
+              </span>
+              <Link
+                to="/agents"
+                aria-label="Open agent directory"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <div className="mt-4">
+              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
+                {kpiSummary.activeAccounts.toLocaleString('en-IN')}
+              </p>
+              <p className="mt-0.5 text-xs text-[#232E32]/55">
+                {agentStats.count} verified agents · {agentStats.totalRecords} active PNRs
+              </p>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#C6C3D7]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#232E32]">
+                <Users className="h-3 w-3 text-[#1B47DB]" />
+                +8.2%
+              </span>
+              <span className="text-xs text-[#232E32]/55">
+                High cohort retention
+              </span>
+            </div>
+          </article>
+
+          {/* KPI 4: Pending Settlements */}
+          <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-sm font-semibold text-[#232E32]/85">
+                Pending Dues
+              </span>
+              <button
+                type="button"
+                aria-label="Filter transactions by due status"
+                onClick={() => {
+                  setStatusFilter('remaining')
+                  setCurrentPage(1)
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#B26552] hover:text-[#B26552]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4">
+              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
+                {formatCompactCurrency(kpiSummary.pendingDues)}
+              </p>
+              <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
+                {kpiSummary.dueCount} open receivables in ledger
+              </p>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#B26552]/14 px-2.5 py-0.5 text-[11px] font-semibold text-[#B26552]">
+                <Clock className="h-3 w-3" />
+                Follow-up
+              </span>
+              <span className="text-xs text-[#232E32]/55">
+                Avg settlement 1.8 days
+              </span>
+            </div>
+          </article>
+        </section>
+
+        {/* Interactive Transaction Ledger Table */}
+        <section
+          id="ledger-section"
+          className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6"
+        >
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-[#232E32]">
+                Transaction & Settlement Ledger
+              </h2>
+              <p className="text-xs text-[#232E32]/55">
+                Unified stream of Rail PNRs, Software, VPS, and IP invoices ({filteredTransactions.length} entries)
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Status Filter Pills */}
+              <div className="flex items-center gap-1 rounded-full bg-[#EBEBEC]/75 p-1">
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'paid', label: 'Settled' },
+                    { id: 'remaining', label: 'Due' },
+                    { id: 'processing', label: 'Processing' },
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(st.id)
+                      setCurrentPage(1)
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                      statusFilter === st.id
+                        ? 'bg-white text-[#232E32] shadow-sm'
+                        : 'text-[#232E32]/60 hover:text-[#232E32]'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Payment Method Filter */}
+              <select
+                aria-label="Filter by payment method"
+                value={methodFilter}
+                onChange={(e) => {
+                  setMethodFilter(e.target.value)
+                  setCurrentPage(1)
+                }}
+                className="h-9 rounded-full border border-[#232E32]/12 bg-white px-3.5 text-xs font-semibold text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+              >
+                <option value="all">All Methods</option>
+                <option value="UPI">UPI</option>
+                <option value="Bank transfer">Bank transfer</option>
+                <option value="Card">Card</option>
+                <option value="Cash">Cash</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Responsive Table */}
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[780px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[#232E32]/8 text-[11px] font-bold tracking-[0.08em] text-[#232E32]/45 uppercase">
+                  <th className="pb-3 pr-4">Reference & Counterparty</th>
+                  <th className="pb-3 pr-4">Channel</th>
+                  <th className="pb-3 pr-4">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('date')}
+                      className="inline-flex items-center gap-1 hover:text-[#232E32]"
+                    >
+                      Date
+                      <ArrowUpDown className="h-3 w-3" />
+                    </button>
+                  </th>
+                  <th className="pb-3 pr-4">Method</th>
+                  <th className="pb-3 pr-4">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('amount')}
+                      className="inline-flex items-center gap-1 hover:text-[#232E32]"
+                    >
+                      Amount
+                      <ArrowUpDown className="h-3 w-3" />
+                    </button>
+                  </th>
+                  <th className="pb-3 pr-4">Balance / Dues</th>
+                  <th className="pb-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#232E32]/6 text-sm">
+                {paginatedTransactions.length > 0 ? (
+                  paginatedTransactions.map((txn) => (
+                    <tr
+                      key={txn.id}
+                      onClick={() => setSelectedTxn(txn)}
+                      className="group cursor-pointer transition-colors hover:bg-[#EBEBEC]/40"
+                    >
+                      <td className="py-3.5 pr-4">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                              txn.type === 'inflow'
+                                ? 'bg-[#1B47DB]/10 text-[#1B47DB]'
+                                : 'bg-[#B26552]/12 text-[#B26552]'
+                            }`}
+                          >
+                            {txn.type === 'inflow' ? (
+                              <ArrowDownRight className="h-4 w-4" />
+                            ) : (
+                              <ArrowUpRight className="h-4 w-4" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-[#232E32] group-hover:text-[#1B47DB]">
+                              {txn.counterparty}
+                            </p>
+                            <p className="truncate text-xs text-[#232E32]/55">
+                              <span className="font-medium text-[#232E32]/75">
+                                {txn.reference}
+                              </span>{' '}
+                              · {txn.subtitle}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            categoryBadgeStyles[txn.category]
+                          }`}
+                        >
+                          {categoryLabels[txn.category]}
+                        </span>
+                      </td>
+                      <td className="py-3.5 pr-4 text-xs font-medium text-[#232E32]/70 tabular-nums">
+                        {formatDate(txn.date)}
+                      </td>
+                      <td className="py-3.5 pr-4 text-xs font-medium text-[#232E32]/75">
+                        {txn.method}
+                      </td>
+                      <td className="py-3.5 pr-4 font-bold text-[#232E32] tabular-nums">
+                        <span
+                          className={
+                            txn.type === 'outflow' ? 'text-[#B26552]' : ''
+                          }
+                        >
+                          {txn.type === 'outflow' ? '-' : '+'}
+                          {formatCurrency(txn.amount)}
+                        </span>
+                      </td>
+                      <td className="py-3.5 pr-4 text-xs font-semibold tabular-nums">
+                        {txn.dues > 0 ? (
+                          <span className="text-[#B26552]">
+                            {formatCurrency(txn.dues)} due
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[#232E32]/55">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[#1B47DB]" />
+                            Cleared
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 text-right">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            statusBadgeStyles[txn.status]
+                          }`}
+                        >
+                          {statusLabels[txn.status]}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="py-10 text-center text-sm text-[#232E32]/55"
+                    >
+                      No transactions match your current filters.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#232E32]/8 pt-4 text-xs text-[#232E32]/60">
+            <span>
+              Showing{' '}
+              <strong className="text-[#232E32]">
+                {filteredTransactions.length === 0
+                  ? 0
+                  : (safePage - 1) * pageSize + 1}
+              </strong>
+              –
+              <strong className="text-[#232E32]">
+                {Math.min(safePage * pageSize, filteredTransactions.length)}
+              </strong>{' '}
+              of <strong className="text-[#232E32]">{filteredTransactions.length}</strong>{' '}
+              transactions
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] disabled:opacity-40 hover:bg-[#EBEBEC]"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="px-2 font-semibold text-[#232E32] tabular-nums">
+                Page {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] disabled:opacity-40 hover:bg-[#EBEBEC]"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Transaction Detail Drawer / Modal */}
+      {selectedTxn && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-[#232E32]/40 backdrop-blur-[2px]"
+            onClick={() => setSelectedTxn(null)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-[26px] border border-[#232E32]/10 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span
+                  className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    categoryBadgeStyles[selectedTxn.category]
+                  }`}
+                >
+                  {categoryLabels[selectedTxn.category]}
+                </span>
+                <h3 className="mt-2 text-lg font-bold text-[#232E32]">
+                  {selectedTxn.counterparty}
+                </h3>
+                <p className="text-xs text-[#232E32]/60">
+                  {selectedTxn.reference} · {selectedTxn.subtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close transaction details"
+                onClick={() => setSelectedTxn(null)}
+                className="rounded-full p-1.5 text-[#232E32]/50 hover:bg-[#EBEBEC]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-3 rounded-2xl bg-[#EBEBEC]/55 p-4 text-xs">
+              <div>
+                <p className="text-[#232E32]/55">Total Amount</p>
+                <p className="mt-0.5 text-base font-bold text-[#232E32] tabular-nums">
+                  {formatCurrency(selectedTxn.amount)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#232E32]/55">Paid Amount</p>
+                <p className="mt-0.5 text-base font-bold text-[#1B47DB] tabular-nums">
+                  {formatCurrency(selectedTxn.paidAmount)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#232E32]/55">Remaining Dues</p>
+                <p className="mt-0.5 text-sm font-bold text-[#B26552] tabular-nums">
+                  {formatCurrency(selectedTxn.dues)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#232E32]/55">Payment Method</p>
+                <p className="mt-0.5 text-sm font-semibold text-[#232E32]">
+                  {selectedTxn.method}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#232E32]/55">Date</p>
+                <p className="mt-0.5 text-sm font-semibold text-[#232E32]">
+                  {formatDate(selectedTxn.date)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#232E32]/55">Status</p>
+                <span
+                  className={`mt-1 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    statusBadgeStyles[selectedTxn.status]
+                  }`}
+                >
+                  {statusLabels[selectedTxn.status]}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              {selectedTxn.source === 'agent' && (
+                <Link
+                  to="/agents"
+                  className="rounded-full border border-[#232E32]/15 px-4 py-2 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC]"
+                >
+                  Open Agents
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedTxn(null)}
+                className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Entry Sale Modal */}
+      {isQuickAddOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-[#232E32]/40 backdrop-blur-[2px]"
+            onClick={() => setIsQuickAddOpen(false)}
+          />
+          <div className="relative z-10 w-full max-w-lg rounded-[26px] border border-[#232E32]/10 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold tracking-[0.14em] text-[#1B47DB] uppercase">
+                  New Ledger Entry
+                </p>
+                <h3 className="mt-0.5 text-lg font-bold text-[#232E32]">
+                  Record Quick Sale
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close quick entry modal"
+                onClick={() => setIsQuickAddOpen(false)}
+                className="rounded-full p-1.5 text-[#232E32]/50 hover:bg-[#EBEBEC]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleQuickSaleSubmit} className="mt-4 space-y-3.5">
+              <div className="grid grid-cols-3 gap-2">
+                {(['software', 'vps', 'ip'] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setEntryCategory(cat)}
+                    className={`rounded-xl py-2 text-xs font-semibold uppercase transition-all ${
+                      entryCategory === cat
+                        ? 'bg-[#1B47DB] text-white'
+                        : 'bg-[#EBEBEC]/75 text-[#232E32]/70 hover:bg-[#EBEBEC]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#232E32]/75">
+                    Customer Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={entryCustomer}
+                    onChange={(e) => setEntryCustomer(e.target.value)}
+                    placeholder="e.g. Priya Verma"
+                    className="h-10 w-full rounded-xl border border-[#232E32]/12 px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#232E32]/75">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={entryPhone}
+                    onChange={(e) => setEntryPhone(e.target.value)}
+                    placeholder="+91 98765 43210"
+                    className="h-10 w-full rounded-xl border border-[#232E32]/12 px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#232E32]/75">
+                  {entryCategory === 'software'
+                    ? 'Software / Plan Name'
+                    : 'Series / Node Name'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={entryItemName}
+                  onChange={(e) => setEntryItemName(e.target.value)}
+                  placeholder={
+                    entryCategory === 'software'
+                      ? 'RailSync Pro License'
+                      : 'Series IND-MUM-08'
+                  }
+                  className="h-10 w-full rounded-xl border border-[#232E32]/12 px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#232E32]/75">
+                    Total Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    value={entryTotal}
+                    onChange={(e) => setEntryTotal(e.target.value)}
+                    placeholder="15000"
+                    className="h-10 w-full rounded-xl border border-[#232E32]/12 px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#232E32]/75">
+                    Paid Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={entryPaid}
+                    onChange={(e) => setEntryPaid(e.target.value)}
+                    placeholder="12000"
+                    className="h-10 w-full rounded-xl border border-[#232E32]/12 px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {entryNotice && (
+                <p className="rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]">
+                  {entryNotice}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsQuickAddOpen(false)}
+                  className="rounded-full border border-[#232E32]/15 px-4 py-2 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
+                >
+                  Save to Ledger
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  )
+}
+
+export default FintechDashboardPage

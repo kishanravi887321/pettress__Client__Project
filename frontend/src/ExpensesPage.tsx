@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import AgentHeader from './AgentHeader'
+import { Plus, Wallet, X } from 'lucide-react'
+import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
 import {
@@ -10,12 +11,15 @@ import {
   type ExpenseEntry,
   type ExpenseStatus,
 } from './expenses'
-import './AgentsPage.css'
 
-const expenseCategories: Record<ExpenseCategory, { title: string; description: string }> = {
+const expenseCategories: Record<
+  ExpenseCategory,
+  { title: string; description: string }
+> = {
   software: {
     title: 'Software expenses',
-    description: 'Track software subscriptions, licenses, and other software costs.',
+    description:
+      'Track software subscriptions, licenses, and other software costs.',
   },
   vps: {
     title: 'VPS expenses',
@@ -57,6 +61,7 @@ function ExpensesPage() {
 
 function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const [expenses, setExpenses] = useState<ExpenseEntry[]>(loadExpenses)
+  const [searchQuery, setSearchQuery] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [date, setDate] = useState(getLocalDateValue)
   const [name, setName] = useState('')
@@ -71,8 +76,17 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const endDate = getDateAfter30Days(date)
   const categoryExpenses = expenses
     .filter((expense) => expense.category === category)
+    .filter((expense) => {
+      const q = searchQuery.trim().toLowerCase()
+      if (!q) return true
+      const label = expense.category === 'software' ? expense.name : expense.series
+      return label.toLowerCase().includes(q)
+    })
     .sort((left, right) => right.date.localeCompare(left.date))
-  const total = categoryExpenses.reduce((sum, expense) => sum + expense.totalAmount, 0)
+  const total = categoryExpenses.reduce(
+    (sum, expense) => sum + expense.totalAmount,
+    0,
+  )
 
   function closeForm() {
     setIsFormOpen(false)
@@ -144,7 +158,9 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
     try {
       saveExpenses(nextExpenses)
     } catch {
-      setNotice('Unable to save this expense in your browser. Check your storage settings and try again.')
+      setNotice(
+        'Unable to save this expense in your browser. Check your storage settings and try again.',
+      )
       return
     }
 
@@ -153,49 +169,84 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   }
 
   return (
-    <main className="agents-page">
-      <AgentHeader />
-
-      <div className="agents-content">
-        <section aria-labelledby="expense-page-title" className="agents-welcome expense-welcome">
-          <div>
-            <p className="agents-eyebrow">EXPENSE TRACKING</p>
-            <h1 id="expense-page-title">{categoryInfo.title}</h1>
-            <p>{categoryInfo.description}</p>
+    <AppShell
+      onSearchChange={setSearchQuery}
+      searchPlaceholder={`Search ${categoryInfo.title.toLowerCase()}...`}
+      searchQuery={searchQuery}
+    >
+      <div className="space-y-4 lg:space-y-5">
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6 lg:col-span-8">
+            <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/45 uppercase">
+              Expense Tracking
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#232E32] sm:text-[28px]">
+              {categoryInfo.title}
+            </h1>
+            <p className="mt-1 text-sm text-[#232E32]/60">
+              {categoryInfo.description}
+            </p>
           </div>
-          <div aria-label={`Total amount ${currencyFormatter.format(total)}`} className="expense-total-card">
-            <span>Total amount</span>
-            <strong>{currencyFormatter.format(total)}</strong>
+
+          <div className="bg-dark-mesh flex flex-col justify-between rounded-[24px] p-5 text-white shadow-[0_18px_36px_-14px_rgba(35,46,50,0.45)] sm:p-6 lg:col-span-4">
+            <span className="text-xs font-semibold text-white/70 uppercase tracking-wider">
+              Total Outflow
+            </span>
+            <strong className="mt-2 text-2xl font-bold text-[#94B5E3] tabular-nums sm:text-3xl">
+              {currencyFormatter.format(total)}
+            </strong>
+            <span className="mt-2 text-xs text-white/60">
+              {categoryExpenses.length} recorded cycles
+            </span>
           </div>
         </section>
 
-        <section aria-labelledby="expense-list-title" className="expense-panel">
-          <div className="expense-panel-heading">
+        <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="agents-eyebrow">EXPENSE HISTORY</p>
-              <h2 id="expense-list-title">All entries</h2>
+              <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/45 uppercase">
+                Expense History
+              </p>
+              <h2 className="text-lg font-bold text-[#232E32]">All entries</h2>
             </div>
             <button
               aria-expanded={isFormOpen}
-              className="record-add-button"
               onClick={() => {
                 setIsFormOpen((isOpen) => !isOpen)
                 setNotice('')
               }}
               type="button"
+              className="inline-flex items-center gap-2 rounded-full bg-[#1B47DB] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1539B5]"
             >
-              <span aria-hidden="true">{isFormOpen ? '×' : '＋'}</span>
-              {isFormOpen ? 'Close form' : 'Add expense'}
+              {isFormOpen ? (
+                <>
+                  <X className="h-3.5 w-3.5" />
+                  Close form
+                </>
+              ) : (
+                <>
+                  <Plus className="h-3.5 w-3.5" />
+                  Add expense
+                </>
+              )}
             </button>
           </div>
 
           {isFormOpen && (
-            <form className="expense-form" onSubmit={handleSubmit}>
-              <div className={`expense-form-grid ${category === 'software' ? 'software' : 'infrastructure'}`}>
+            <form
+              onSubmit={handleSubmit}
+              className="mt-5 rounded-2xl border border-[#1B47DB]/18 bg-[#EBEBEC]/35 p-5"
+            >
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {category === 'software' ? (
                   <>
-                    <div className="record-input-field">
-                      <label htmlFor="expenseName">Name</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="expenseName"
+                      >
+                        Name
+                      </label>
                       <input
                         id="expenseName"
                         maxLength={140}
@@ -203,6 +254,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                         placeholder="Software or subscription name"
                         required
                         value={name}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
                     <DateField
@@ -211,12 +263,28 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                       onChange={setDate}
                       value={date}
                     />
-                    <div className="record-input-field">
-                      <label htmlFor="expenseEndDate">End date (DD/MM/YY, auto)</label>
-                      <input id="expenseEndDate" readOnly type="text" value={formatDate(endDate)} />
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="expenseEndDate"
+                      >
+                        End date (DD/MM/YY, auto)
+                      </label>
+                      <input
+                        id="expenseEndDate"
+                        readOnly
+                        type="text"
+                        value={formatDate(endDate)}
+                        className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
+                      />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="expenseTotalAmount">Total amount (₹)</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="expenseTotalAmount"
+                      >
+                        Total amount (₹)
+                      </label>
                       <input
                         id="expenseTotalAmount"
                         min="0.01"
@@ -225,10 +293,16 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                         step="0.01"
                         type="number"
                         value={totalAmount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="expensePaidAmount">Paid amount (₹)</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="expensePaidAmount"
+                      >
+                        Paid amount (₹)
+                      </label>
                       <input
                         id="expensePaidAmount"
                         min="0"
@@ -237,10 +311,16 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                         step="0.01"
                         type="number"
                         value={paidAmount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="expenseDues">Dues (₹)</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="expenseDues"
+                      >
+                        Dues (₹)
+                      </label>
                       <input
                         id="expenseDues"
                         min="0"
@@ -249,13 +329,19 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                         step="0.01"
                         type="number"
                         value={dues}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="record-input-field">
-                      <label htmlFor="expenseSeries">Series</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="expenseSeries"
+                      >
+                        Series
+                      </label>
                       <input
                         id="expenseSeries"
                         maxLength={140}
@@ -263,6 +349,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                         placeholder="Series or service name"
                         required
                         value={series}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
                     <DateField
@@ -271,12 +358,28 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                       onChange={setDate}
                       value={date}
                     />
-                    <div className="record-input-field">
-                      <label htmlFor="expenseEndDate">End date (DD/MM/YY, auto)</label>
-                      <input id="expenseEndDate" readOnly type="text" value={formatDate(endDate)} />
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="expenseEndDate"
+                      >
+                        End date (DD/MM/YY, auto)
+                      </label>
+                      <input
+                        id="expenseEndDate"
+                        readOnly
+                        type="text"
+                        value={formatDate(endDate)}
+                        className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
+                      />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="expenseTotalAmount">Total amount (₹)</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="expenseTotalAmount"
+                      >
+                        Total amount (₹)
+                      </label>
                       <input
                         id="expenseTotalAmount"
                         min="0.01"
@@ -285,10 +388,16 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                         step="0.01"
                         type="number"
                         value={totalAmount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="expensePaidAmount">Paid amount (₹)</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="expensePaidAmount"
+                      >
+                        Paid amount (₹)
+                      </label>
                       <input
                         id="expensePaidAmount"
                         min="0"
@@ -297,19 +406,29 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                         step="0.01"
                         type="number"
                         value={paidAmount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
-                    <div className="record-input-field">
-                      <label htmlFor="expenseStatus">Status</label>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="expenseStatus"
+                      >
+                        Status
+                      </label>
                       <select
                         id="expenseStatus"
                         onChange={(event) => {
                           const nextStatus = event.target.value
-                          if (nextStatus === 'paid' || nextStatus === 'remaining') {
+                          if (
+                            nextStatus === 'paid' ||
+                            nextStatus === 'remaining'
+                          ) {
                             setStatus(nextStatus)
                           }
                         }}
                         value={status}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       >
                         <option value="paid">Paid</option>
                         <option value="remaining">Remaining</option>
@@ -318,51 +437,87 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                   </>
                 )}
               </div>
-              <p className="expense-form-hint">
+
+              <p className="mt-3 text-xs text-[#232E32]/55">
                 Amounts and {category === 'software' ? 'dues' : 'status'} are entered manually.
               </p>
-              {notice && <p aria-live="polite" className="record-form-notice" role="status">{notice}</p>}
-              <div className="expense-form-actions">
-                <button className="record-cancel-button" onClick={closeForm} type="button">Cancel</button>
-                <button className="record-save-button" type="submit">Save expense</button>
+              {notice && (
+                <p
+                  aria-live="polite"
+                  role="status"
+                  className="mt-2 rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]"
+                >
+                  {notice}
+                </p>
+              )}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeForm}
+                  className="rounded-full border border-[#232E32]/15 bg-white px-4 py-2 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
+                >
+                  Save expense
+                </button>
               </div>
             </form>
           )}
 
           {categoryExpenses.length > 0 ? (
-            <ul aria-label={`${categoryInfo.title} entries`} className="expense-entry-list">
+            <ul className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {categoryExpenses.map((expense) => {
-                const endDate = getDateAfter30Days(expense.date)
+                const expenseEndDate = getDateAfter30Days(expense.date)
                 return (
-                  <li className="expense-entry" key={expense.id}>
-                    <div className="expense-entry-heading">
-                      <div className="expense-entry-description">
-                        <strong>{expense.category === 'software' ? expense.name : expense.series}</strong>
-                        <div className="expense-entry-date-range">
-                          <time dateTime={expense.date}>Start: {formatDate(expense.date)}</time>
-                          <time dateTime={endDate}>End: {formatDate(endDate)}</time>
-                        </div>
-                      </div>
+                  <li
+                    key={expense.id}
+                    className="rounded-2xl border border-[#232E32]/8 bg-[#EBEBEC]/30 p-4"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <strong className="text-sm font-bold text-[#232E32]">
+                        {expense.category === 'software'
+                          ? expense.name
+                          : expense.series}
+                      </strong>
+                      <span className="text-[11px] font-medium text-[#232E32]/55">
+                        {formatDate(expense.date)} → {formatDate(expenseEndDate)}
+                      </span>
                     </div>
-                    <dl className="expense-entry-values">
+                    <dl className="mt-3.5 grid grid-cols-3 gap-2 border-t border-[#232E32]/8 pt-3 text-xs">
                       <div>
-                        <dt>Total amount</dt>
-                        <dd>{currencyFormatter.format(expense.totalAmount)}</dd>
+                        <dt className="text-[#232E32]/55">Total</dt>
+                        <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
+                          {currencyFormatter.format(expense.totalAmount)}
+                        </dd>
                       </div>
                       <div>
-                        <dt>Paid amount</dt>
-                        <dd>{currencyFormatter.format(expense.paidAmount)}</dd>
+                        <dt className="text-[#232E32]/55">Paid</dt>
+                        <dd className="mt-0.5 font-bold text-[#1B47DB] tabular-nums">
+                          {currencyFormatter.format(expense.paidAmount)}
+                        </dd>
                       </div>
                       {expense.category === 'software' ? (
                         <div>
-                          <dt>Dues</dt>
-                          <dd>{currencyFormatter.format(expense.dues)}</dd>
+                          <dt className="text-[#232E32]/55">Dues</dt>
+                          <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
+                            {currencyFormatter.format(expense.dues)}
+                          </dd>
                         </div>
                       ) : (
                         <div>
-                          <dt>Status</dt>
-                          <dd>
-                            <span className={`expense-status ${expense.status}`}>
+                          <dt className="text-[#232E32]/55">Status</dt>
+                          <dd className="mt-0.5">
+                            <span
+                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                expense.status === 'paid'
+                                  ? 'bg-[#1B47DB]/12 text-[#1B47DB]'
+                                  : 'bg-[#B26552]/14 text-[#B26552]'
+                              }`}
+                            >
                               {expense.status === 'paid' ? 'Paid' : 'Remaining'}
                             </span>
                           </dd>
@@ -374,15 +529,22 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
               })}
             </ul>
           ) : (
-            <div className="agent-records-empty">
-              <h3>No {categoryInfo.title.toLocaleLowerCase()} recorded</h3>
-              <p>Add your first expense to start tracking this category.</p>
+            <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#232E32]/15 py-12 text-center">
+              <Wallet className="h-7 w-7 text-[#232E32]/35" />
+              <h3 className="mt-2.5 text-sm font-bold text-[#232E32]">
+                No {categoryInfo.title.toLocaleLowerCase()} recorded
+              </h3>
+              <p className="mt-1 text-xs text-[#232E32]/55">
+                Add your first expense to start tracking this category.
+              </p>
             </div>
           )}
-          <p className="expense-storage-note">Expenses are saved in this browser.</p>
+          <p className="mt-4 text-xs text-[#232E32]/45">
+            Expenses are saved in this browser and automatically reflected in the FinOps Overview ledger.
+          </p>
         </section>
       </div>
-    </main>
+    </AppShell>
   )
 }
 

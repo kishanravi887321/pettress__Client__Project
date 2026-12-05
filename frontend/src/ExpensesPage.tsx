@@ -205,9 +205,10 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
-                      <label htmlFor="expenseDate">Expense date</label>
+                      <label htmlFor="expenseDate">Expense date (DD/MM/YY)</label>
                       <input
                         id="expenseDate"
+                        lang="en-IN"
                         onChange={(event) => setDate(event.target.value)}
                         required
                         type="date"
@@ -215,8 +216,8 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
-                      <label htmlFor="expenseEndDate">End date (auto)</label>
-                      <input id="expenseEndDate" readOnly type="date" value={endDate} />
+                      <label htmlFor="expenseEndDate">End date (DD/MM/YY, auto)</label>
+                      <input id="expenseEndDate" readOnly type="text" value={formatDate(endDate)} />
                     </div>
                     <div className="record-input-field">
                       <label htmlFor="expenseTotalAmount">Total amount (₹)</label>
@@ -269,9 +270,10 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
-                      <label htmlFor="expenseDate">Date</label>
+                      <label htmlFor="expenseDate">Date (DD/MM/YY)</label>
                       <input
                         id="expenseDate"
+                        lang="en-IN"
                         onChange={(event) => setDate(event.target.value)}
                         required
                         type="date"
@@ -279,8 +281,8 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
-                      <label htmlFor="expenseEndDate">End date (auto)</label>
-                      <input id="expenseEndDate" readOnly type="date" value={endDate} />
+                      <label htmlFor="expenseEndDate">End date (DD/MM/YY, auto)</label>
+                      <input id="expenseEndDate" readOnly type="text" value={formatDate(endDate)} />
                     </div>
                     <div className="record-input-field">
                       <label htmlFor="expenseTotalAmount">Total amount (₹)</label>

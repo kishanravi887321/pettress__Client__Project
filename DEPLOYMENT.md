@@ -27,6 +27,11 @@ Directory is set to `backend`. Vercel uses the Express app exported from
 `/api/v1/health`. Do not use `main.js` as the Vercel entry point; it starts a
 long-lived HTTP server for local and conventional Node.js hosting.
 
+API requests are limited per client IP using a token bucket with a capacity of
+60 requests and a refill rate of one request per second. Production bucket
+state is stored atomically in MongoDB and expires after inactivity, so the
+limit is shared across Vercel instances.
+
 Set these environment variables in the backend Vercel project:
 
 | Variable | Production value |

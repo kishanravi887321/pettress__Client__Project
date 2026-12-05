@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import AppShell from './components/AppShell'
+import DateField from './DateField'
 import type { Agent } from './agents'
 import type { ExpenseEntry } from './expenses'
 import { listAgents } from './services/agents.api'
@@ -86,6 +87,11 @@ function getTimeframeStartDate(timeframe: TimeframeKey) {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+type DashboardDateRange = {
+  startDate: string
+  endDate: string
+}
+
 const emptyCommerceSummary: CommerceSummary = {
   totalRecords: 0,
   totalAmount: 0,
@@ -94,7 +100,10 @@ const emptyCommerceSummary: CommerceSummary = {
   dueRecords: 0,
 }
 
-async function loadCommerceSummaries(timeframe: TimeframeKey, channel: ChannelFilter) {
+async function loadCommerceSummaries(
+  dateRange: DashboardDateRange,
+  channel: ChannelFilter,
+) {
   if (channel === 'rail') {
     return {
       sales: emptyCommerceSummary,
@@ -108,8 +117,7 @@ async function loadCommerceSummaries(timeframe: TimeframeKey, channel: ChannelFi
       ? channel
       : undefined
   const options = {
-    startDate: getTimeframeStartDate(timeframe),
-    endDate: getLocalDateValue(),
+    ...dateRange,
     ...(category ? { category } : {}),
   }
   const [salesResult, expensesResult] = await Promise.allSettled([
@@ -143,6 +151,11 @@ async function loadCommerceSummaries(timeframe: TimeframeKey, channel: ChannelFi
 function FintechDashboardPage() {
   const [searchParams] = useSearchParams()
   const [timeframe, setTimeframe] = useState<TimeframeKey>('30D')
+  const [customDateRange, setCustomDateRange] = useState<DashboardDateRange | null>(null)
+  const [isCustomRangeOpen, setIsCustomRangeOpen] = useState(false)
+  const [draftStartDate, setDraftStartDate] = useState(() => getTimeframeStartDate('30D'))
+  const [draftEndDate, setDraftEndDate] = useState(getLocalDateValue)
+  const [dateRangeError, setDateRangeError] = useState('')
   const [channel, setChannel] = useState<ChannelFilter>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | TransactionStatus>('all')
   const [methodFilter, setMethodFilter] = useState<string>('all')
@@ -173,6 +186,10 @@ function FintechDashboardPage() {
   const [entryTotal, setEntryTotal] = useState('')
   const [entryPaid, setEntryPaid] = useState('')
   const [entryNotice, setEntryNotice] = useState('')
+
+  const activeStartDate =
+    customDateRange?.startDate ?? getTimeframeStartDate(timeframe)
+  const activeEndDate = customDateRange?.endDate ?? getLocalDateValue()
 
   useEffect(() => {
     let isMounted = true
@@ -226,7 +243,10 @@ function FintechDashboardPage() {
 
   useEffect(() => {
     let isMounted = true
-    void loadCommerceSummaries(timeframe, channel).then((summary) => {
+    void loadCommerceSummaries(
+      { startDate: activeStartDate, endDate: activeEndDate },
+      channel,
+    ).then((summary) => {
       if (!isMounted) return
       setSalesSummary(summary.sales)
       setExpensesSummary(summary.expenses)
@@ -237,7 +257,7 @@ function FintechDashboardPage() {
     return () => {
       isMounted = false
     }
-  }, [timeframe, channel])
+  }, [activeStartDate, activeEndDate, channel])
 
   function handleSearchChange(value: string) {
     setSearchQuery(value)
@@ -249,15 +269,12 @@ function FintechDashboardPage() {
   }, [agents, sales, expenses])
 
   const periodTransactions = useMemo(() => {
-    const startDate = getTimeframeStartDate(timeframe)
-    const endDate = getLocalDateValue()
-
     return allTransactions.filter((transaction) =>
-      transaction.date >= startDate
-      && transaction.date <= endDate
+      transaction.date >= activeStartDate
+      && transaction.date <= activeEndDate
       && (channel === 'all' || transaction.category === channel),
     )
-  }, [allTransactions, timeframe, channel])
+  }, [allTransactions, activeStartDate, activeEndDate, channel])
 
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -326,7 +343,34 @@ function FintechDashboardPage() {
 
   const isFinancialSummaryLoading = isLiveDataLoading || isCommerceSummaryLoading
   const timeframeRangeLabel =
-    `${formatDate(getTimeframeStartDate(timeframe))} – ${formatDate(getLocalDateValue())}`
+    `${formatDate(activeStartDate)} – ${formatDate(activeEndDate)}`
+
+  function openCustomDateRange() {
+    setDraftStartDate(activeStartDate)
+    setDraftEndDate(activeEndDate)
+    setDateRangeError('')
+    setIsCustomRangeOpen(true)
+  }
+
+  function applyCustomDateRange() {
+    if (!draftStartDate || !draftEndDate) {
+      setDateRangeError('Choose both a start date and an end date.')
+      return
+    }
+    if (draftStartDate > draftEndDate) {
+      setDateRangeError('Start date must be on or before the end date.')
+      return
+    }
+
+    const hasRangeChanged =
+      draftStartDate !== activeStartDate || draftEndDate !== activeEndDate
+    setCustomDateRange({ startDate: draftStartDate, endDate: draftEndDate })
+    setIsCustomRangeOpen(false)
+    setDateRangeError('')
+    setCurrentPage(1)
+    setCommerceSummaryLoadError('')
+    if (hasRangeChanged) setIsCommerceSummaryLoading(true)
+  }
 
   function toggleSort(field: 'date' | 'amount') {
     if (sortField === field) {
@@ -394,7 +438,10 @@ function FintechDashboardPage() {
       setSales((currentSales) => [savedSale, ...currentSales])
       setIsCommerceSummaryLoading(true)
       setCommerceSummaryLoadError('')
-      const summary = await loadCommerceSummaries(timeframe, channel)
+      const summary = await loadCommerceSummaries(
+        { startDate: activeStartDate, endDate: activeEndDate },
+        channel,
+      )
       setSalesSummary(summary.sales)
       setExpensesSummary(summary.expenses)
       setCommerceSummaryLoadError(summary.error)
@@ -486,9 +533,9 @@ function FintechDashboardPage() {
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    if (item.id !== channel) setIsCommerceSummaryLoading(true)
                     setChannel(item.id)
                     setCurrentPage(1)
-                    setIsCommerceSummaryLoading(true)
                     setCommerceSummaryLoadError('')
                   }}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
@@ -508,9 +555,19 @@ function FintechDashboardPage() {
                   key={tf}
                   type="button"
                   onClick={() => {
+                    const nextStartDate = getTimeframeStartDate(tf)
+                    const nextEndDate = getLocalDateValue()
+                    if (
+                      nextStartDate !== activeStartDate
+                      || nextEndDate !== activeEndDate
+                    ) {
+                      setIsCommerceSummaryLoading(true)
+                    }
                     setTimeframe(tf)
+                    setCustomDateRange(null)
+                    setIsCustomRangeOpen(false)
+                    setDateRangeError('')
                     setCurrentPage(1)
-                    setIsCommerceSummaryLoading(true)
                     setCommerceSummaryLoadError('')
                   }}
                   className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
@@ -522,8 +579,66 @@ function FintechDashboardPage() {
                   {tf}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={openCustomDateRange}
+                aria-pressed={customDateRange !== null || isCustomRangeOpen}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                  customDateRange !== null || isCustomRangeOpen
+                    ? 'bg-white text-[#1B47DB] shadow-sm'
+                    : 'text-[#232E32]/65 hover:text-[#232E32]'
+                }`}
+              >
+                Custom
+              </button>
             </div>
           </div>
+          {isCustomRangeOpen && (
+            <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-[#232E32]/8 bg-[#EBEBEC]/35 p-3 sm:flex-row sm:items-end">
+              <DateField
+                id="dashboard-start-date"
+                label="Start date"
+                value={draftStartDate}
+                onChange={(value) => {
+                  setDraftStartDate(value)
+                  setDateRangeError('')
+                }}
+              />
+              <DateField
+                id="dashboard-end-date"
+                label="End date"
+                value={draftEndDate}
+                onChange={(value) => {
+                  setDraftEndDate(value)
+                  setDateRangeError('')
+                }}
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={applyCustomDateRange}
+                  className="h-10 rounded-full bg-[#1B47DB] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1539B5]"
+                >
+                  Apply range
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCustomRangeOpen(false)
+                    setDateRangeError('')
+                  }}
+                  className="h-10 rounded-full border border-[#232E32]/12 bg-white px-4 text-xs font-semibold text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
+                >
+                  Cancel
+                </button>
+              </div>
+              {dateRangeError && (
+                <p role="alert" className="text-xs font-medium text-[#B26552] sm:basis-full">
+                  {dateRangeError}
+                </p>
+              )}
+            </div>
+          )}
         </section>
 
         {/* 5 KPI Cards Row */}

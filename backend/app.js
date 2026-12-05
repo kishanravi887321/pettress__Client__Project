@@ -2,13 +2,13 @@ import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
-import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config/env.js';
 import { connectToDatabase } from './dbs/mongo.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
+import { tokenBucketRateLimit } from './middleware/tokenBucketRateLimit.js';
 import apiRoute from './routes/api.route.js';
 import { AppError } from './utils/AppError.js';
 
@@ -36,16 +36,6 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '10kb' }));
 app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
 
-app.use('/api', rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 100,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler(_req, _res, next) {
-    next(new AppError(429, 'Too many requests. Please try again later.'));
-  },
-}));
-
 app.use(async (_req, _res, next) => {
   if (!process.env.VERCEL) {
     next();
@@ -60,6 +50,7 @@ app.use(async (_req, _res, next) => {
   }
 });
 
+app.use('/api', tokenBucketRateLimit);
 app.use('/api/v1', apiRoute);
 app.use(notFound);
 app.use(errorHandler);

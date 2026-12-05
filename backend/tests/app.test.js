@@ -63,3 +63,15 @@ test('invalid JSON returns a client error response', async () => {
   assert.equal(response.status, 400);
   assert.equal(body.error.message, 'Request body contains invalid JSON.');
 });
+
+test('Google sign-in rejects requests without a credential', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/auth/google`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 400);
+  assert.equal(body.error.message, 'Google credential is required.');
+});

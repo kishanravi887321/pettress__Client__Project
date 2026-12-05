@@ -15,10 +15,8 @@ test('normalizes email and applies user field defaults', async () => {
   assert.equal(user.profileUrl, null);
 });
 
-test('requires a password hash and rejects unknown fields', async () => {
-  const missingHash = new User({ email: 'user@example.com' });
-  await assert.rejects(missingHash.validate(), { name: 'ValidationError' });
-
+test('allows Google-only accounts and rejects unknown fields', async () => {
+  await new User({ email: 'user@example.com' }).validate();
   assert.throws(
     () => new User({ email: 'user@example.com', password: 'plaintext' }),
     /password/,

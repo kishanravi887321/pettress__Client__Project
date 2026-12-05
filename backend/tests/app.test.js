@@ -125,6 +125,137 @@ test('agent list is scoped to the email in the verified access token', async () 
   }
 });
 
+test('agent updates calculate journey dues, profit, and payment status on the server', async () => {
+  const originalAgentUpdate = Agent.findOneAndUpdate;
+  let agentUpdate;
+  const agentId = '0123456789abcdef01234567';
+  Agent.findOneAndUpdate = (filter, update) => {
+    agentUpdate = { filter, update };
+    return {
+      select() {
+        return this;
+      },
+      async lean() {
+        return {
+          _id: agentId,
+          name: 'Agent',
+          phone: '+91 98765 43210',
+          records: update.$set.records,
+        };
+      },
+    };
+  };
+
+  try {
+    const tokenPair = await generateTokenPair({
+      _id: 'test-user-id',
+      email: 'account@example.com',
+    });
+    const response = await fetch(`${baseUrl}/api/v1/agents/${agentId}`, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${tokenPair.accessToken}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Agent',
+        phone: '+91 98765 43210',
+        records: [{
+          id: 'record-1',
+          journeyDate: '2026-12-18',
+          pnr: 'PNR-101',
+          from: 'Mumbai Central',
+          to: 'Ahmedabad Junction',
+          passengerCount: 1,
+          quota: 'General (Opening)',
+          farePrice: 2000.25,
+          totalAmount: 3000.55,
+          paymentReceived: 1000.2,
+          remainingDues: 1,
+          profit: 999,
+          paymentMethod: 'UPI',
+          paymentStatus: 'paid',
+        }],
+      }),
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(agentUpdate.filter, {
+      _id: agentId,
+      ownerEmail: 'account@example.com',
+    });
+    assert.equal(agentUpdate.update.$set.records[0].remainingDues, 2000.35);
+    assert.equal(agentUpdate.update.$set.records[0].profit, 1000.3);
+    assert.equal(agentUpdate.update.$set.records[0].paymentStatus, 'remaining');
+    assert.equal(body.data.agent.records[0].remainingDues, 2000.35);
+    assert.equal(body.data.agent.records[0].profit, 1000.3);
+    assert.equal(body.data.agent.records[0].paymentStatus, 'remaining');
+  } finally {
+    Agent.findOneAndUpdate = originalAgentUpdate;
+  }
+});
+
+test('agent updates reject fare or payment amounts above the total', async () => {
+  const originalAgentUpdate = Agent.findOneAndUpdate;
+  let databaseUpdateCalled = false;
+  Agent.findOneAndUpdate = () => {
+    databaseUpdateCalled = true;
+    throw new Error('Unexpected database update.');
+  };
+
+  try {
+    const tokenPair = await generateTokenPair({
+      _id: 'test-user-id',
+      email: 'account@example.com',
+    });
+    const record = {
+      id: 'record-1',
+      journeyDate: '2026-12-18',
+      pnr: 'PNR-101',
+      from: 'Mumbai Central',
+      to: 'Ahmedabad Junction',
+      passengerCount: 1,
+      quota: 'General (Opening)',
+      farePrice: 80,
+      totalAmount: 100,
+      paymentReceived: 70,
+      remainingDues: 30,
+      profit: 20,
+      paymentMethod: 'UPI',
+      paymentStatus: 'remaining',
+    };
+    const headers = {
+      authorization: `Bearer ${tokenPair.accessToken}`,
+      'content-type': 'application/json',
+    };
+    const requests = [
+      { ...record, farePrice: 101 },
+      { ...record, paymentReceived: 101 },
+    ];
+
+    for (const invalidRecord of requests) {
+      const response = await fetch(
+        `${baseUrl}/api/v1/agents/0123456789abcdef01234567`,
+        {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({
+            name: 'Agent',
+            phone: '+91 98765 43210',
+            records: [invalidRecord],
+          }),
+        },
+      );
+      assert.equal(response.status, 400);
+    }
+
+    assert.equal(databaseUpdateCalled, false);
+  } finally {
+    Agent.findOneAndUpdate = originalAgentUpdate;
+  }
+});
+
 test('sales and expense endpoints require access tokens', async () => {
   for (const path of ['/api/v1/sales', '/api/v1/expenses']) {
     const response = await fetch(`${baseUrl}${path}`);
@@ -372,6 +503,10 @@ test('commerce updates records using both record ID and verified owner email', a
     });
     assert.deepEqual(saleUpdate.$unset, { series: 1, status: 1 });
     assert.deepEqual(expenseUpdate.$unset, { name: 1, dues: 1 });
+    assert.equal('series' in saleUpdate.$set, false);
+    assert.equal('status' in saleUpdate.$set, false);
+    assert.equal('name' in expenseUpdate.$set, false);
+    assert.equal('dues' in expenseUpdate.$set, false);
   } finally {
     Sale.findOneAndUpdate = originalSaleUpdate;
     Expense.findOneAndUpdate = originalExpenseUpdate;

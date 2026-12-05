@@ -118,6 +118,9 @@ export async function updateCommerceRecord(type, ownerEmail, recordId, payload) 
   const unusedFields = candidate.category === 'software'
     ? { series: 1, status: 1 }
     : { name: 1, dues: 1 };
+  for (const field of Object.keys(unusedFields)) {
+    delete values[field];
+  }
 
   let updatedRecord;
   try {

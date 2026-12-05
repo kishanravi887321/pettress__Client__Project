@@ -46,3 +46,16 @@ Agent data is available through `GET` and `POST /api/v1/agents`, and
 returned by Google sign-in or refresh. The API scopes every query and write to
 the normalized email claim in that verified token; clients must not send an
 owner email.
+
+For agent directory/profile screens, use `GET /api/v1/agents/summaries` or
+`GET /api/v1/agents/:agentId/summary` to retrieve database-calculated totals
+without journey records. Journey pages use
+`GET /api/v1/agents/:agentId/records?page=1&quota=...` and return up to 20
+records. Add or edit a single journey with `POST /api/v1/agents/:agentId/records`
+or `PUT /api/v1/agents/:agentId/records/:recordId`; these routes preserve
+records outside the current page.
+
+Sales and expenses are available through authenticated `GET` and `POST`
+requests to `/api/v1/sales` and `/api/v1/expenses`; update a record with
+`PUT /api/v1/sales/:recordId` or `PUT /api/v1/expenses/:recordId`. Their
+documents use the same verified-email ownership scope.

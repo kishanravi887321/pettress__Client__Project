@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import AgentHeader from './AgentHeader'
+import { formatDate } from './dates'
 import {
   deleteManagedFile,
   getManagedFile,
@@ -20,10 +21,7 @@ function formatFileSize(size: number) {
 }
 
 function formatUploadedDate(value: string) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+  return formatDate(value.slice(0, 10))
 }
 
 function FilesPage() {

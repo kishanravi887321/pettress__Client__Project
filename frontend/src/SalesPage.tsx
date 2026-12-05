@@ -243,9 +243,10 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
-                      <label htmlFor="saleDate">Date</label>
+                      <label htmlFor="saleDate">Date (DD/MM/YY)</label>
                       <input
                         id="saleDate"
+                        lang="en-IN"
                         onChange={(event) => setDate(event.target.value)}
                         required
                         type="date"
@@ -253,8 +254,8 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
-                      <label htmlFor="saleEndDate">End date (auto)</label>
-                      <input id="saleEndDate" readOnly type="date" value={endDate} />
+                      <label htmlFor="saleEndDate">End date (DD/MM/YY, auto)</label>
+                      <input id="saleEndDate" readOnly type="text" value={formatDate(endDate)} />
                     </div>
                     <div className="record-input-field">
                       <label htmlFor="saleTotalAmount">Total amount (₹)</label>
@@ -307,9 +308,10 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
-                      <label htmlFor="saleDate">Date</label>
+                      <label htmlFor="saleDate">Date (DD/MM/YY)</label>
                       <input
                         id="saleDate"
+                        lang="en-IN"
                         onChange={(event) => setDate(event.target.value)}
                         required
                         type="date"
@@ -317,8 +319,8 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
-                      <label htmlFor="saleEndDate">End date (auto)</label>
-                      <input id="saleEndDate" readOnly type="date" value={endDate} />
+                      <label htmlFor="saleEndDate">End date (DD/MM/YY, auto)</label>
+                      <input id="saleEndDate" readOnly type="text" value={formatDate(endDate)} />
                     </div>
                     <div className="record-input-field">
                       <label htmlFor="saleTotalAmount">Total amount (₹)</label>

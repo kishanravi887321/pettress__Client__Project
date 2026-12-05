@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import AgentHeader from './AgentHeader'
+import { formatDate, getDateAfter30Days } from './dates'
 import {
   loadExpenses,
   saveExpenses,
@@ -42,13 +43,6 @@ function getLocalDateValue() {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-function formatExpenseDate(value: string) {
-  const date = new Date(`${value}T12:00:00`)
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
 function ExpensesPage() {
   const { category: categoryParam } = useParams()
   const category = isExpenseCategory(categoryParam) ? categoryParam : null
@@ -73,6 +67,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const [notice, setNotice] = useState('')
 
   const categoryInfo = expenseCategories[category]
+  const endDate = getDateAfter30Days(date)
   const categoryExpenses = expenses
     .filter((expense) => expense.category === category)
     .sort((left, right) => right.date.localeCompare(left.date))
@@ -220,6 +215,10 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
+                      <label htmlFor="expenseEndDate">End date (auto)</label>
+                      <input id="expenseEndDate" readOnly type="date" value={endDate} />
+                    </div>
+                    <div className="record-input-field">
                       <label htmlFor="expenseTotalAmount">Total amount (₹)</label>
                       <input
                         id="expenseTotalAmount"
@@ -280,6 +279,10 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
+                      <label htmlFor="expenseEndDate">End date (auto)</label>
+                      <input id="expenseEndDate" readOnly type="date" value={endDate} />
+                    </div>
+                    <div className="record-input-field">
                       <label htmlFor="expenseTotalAmount">Total amount (₹)</label>
                       <input
                         id="expenseTotalAmount"
@@ -335,41 +338,47 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
 
           {categoryExpenses.length > 0 ? (
             <ul aria-label={`${categoryInfo.title} entries`} className="expense-entry-list">
-              {categoryExpenses.map((expense) => (
-                <li className="expense-entry" key={expense.id}>
-                  <div className="expense-entry-heading">
-                    <div className="expense-entry-description">
-                      <strong>{expense.category === 'software' ? expense.name : expense.series}</strong>
-                      <time dateTime={expense.date}>{formatExpenseDate(expense.date)}</time>
-                    </div>
-                  </div>
-                  <dl className="expense-entry-values">
-                    <div>
-                      <dt>Total amount</dt>
-                      <dd>{currencyFormatter.format(expense.totalAmount)}</dd>
-                    </div>
-                    <div>
-                      <dt>Paid amount</dt>
-                      <dd>{currencyFormatter.format(expense.paidAmount)}</dd>
-                    </div>
-                    {expense.category === 'software' ? (
-                      <div>
-                        <dt>Dues</dt>
-                        <dd>{currencyFormatter.format(expense.dues)}</dd>
+              {categoryExpenses.map((expense) => {
+                const endDate = getDateAfter30Days(expense.date)
+                return (
+                  <li className="expense-entry" key={expense.id}>
+                    <div className="expense-entry-heading">
+                      <div className="expense-entry-description">
+                        <strong>{expense.category === 'software' ? expense.name : expense.series}</strong>
+                        <div className="expense-entry-date-range">
+                          <time dateTime={expense.date}>Start: {formatDate(expense.date)}</time>
+                          <time dateTime={endDate}>End: {formatDate(endDate)}</time>
+                        </div>
                       </div>
-                    ) : (
+                    </div>
+                    <dl className="expense-entry-values">
                       <div>
-                        <dt>Status</dt>
-                        <dd>
-                          <span className={`expense-status ${expense.status}`}>
-                            {expense.status === 'paid' ? 'Paid' : 'Remaining'}
-                          </span>
-                        </dd>
+                        <dt>Total amount</dt>
+                        <dd>{currencyFormatter.format(expense.totalAmount)}</dd>
                       </div>
-                    )}
-                  </dl>
-                </li>
-              ))}
+                      <div>
+                        <dt>Paid amount</dt>
+                        <dd>{currencyFormatter.format(expense.paidAmount)}</dd>
+                      </div>
+                      {expense.category === 'software' ? (
+                        <div>
+                          <dt>Dues</dt>
+                          <dd>{currencyFormatter.format(expense.dues)}</dd>
+                        </div>
+                      ) : (
+                        <div>
+                          <dt>Status</dt>
+                          <dd>
+                            <span className={`expense-status ${expense.status}`}>
+                              {expense.status === 'paid' ? 'Paid' : 'Remaining'}
+                            </span>
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </li>
+                )
+              })}
             </ul>
           ) : (
             <div className="agent-records-empty">

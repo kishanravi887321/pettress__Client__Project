@@ -1044,12 +1044,14 @@
 
 .expense-form-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 13px;
 }
 
-.expense-description-field {
-  grid-column: span 1;
+.expense-form-hint {
+  margin: 12px 0 0;
+  color: #7e8d9d;
+  font-size: 10px;
 }
 
 .expense-form input {
@@ -1079,14 +1081,18 @@
 
 .expense-entry {
   min-width: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
   padding: 13px 14px;
   border: 1px solid #e7edf3;
   border-radius: 9px;
   background: #fff;
+}
+
+.expense-entry-heading {
+  min-width: 0;
 }
 
 .expense-entry-description {
@@ -1107,11 +1113,48 @@
   font-size: 11px;
 }
 
-.expense-entry-amount {
-  flex: 0 0 auto;
-  color: #245c89;
-  font-size: 15px;
-  font-weight: 700;
+.expense-entry-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.expense-entry-values > div {
+  min-width: 0;
+}
+
+.expense-entry-values dt {
+  color: #8290a0;
+  font-size: 10px;
+}
+
+.expense-entry-values dd {
+  margin: 4px 0 0;
+  color: #33495f;
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.expense-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.expense-status.paid {
+  color: #28714b;
+  background: #e8f5ed;
+}
+
+.expense-status.remaining {
+  color: #926226;
+  background: #fff4e3;
 }
 
 .expense-storage-note {
@@ -1346,9 +1389,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .expense-description-field {
-    grid-column: 1 / -1;
+  .expense-entry {
+    grid-template-columns: minmax(0, 1fr);
   }
+
+  .expense-entry-values { gap: 8px; }
 }
 
 @media (max-width: 400px) {
@@ -1370,10 +1415,6 @@
 
   .expense-form-grid {
     grid-template-columns: 1fr;
-  }
-
-  .expense-description-field {
-    grid-column: auto;
   }
 
   .expense-panel-heading {

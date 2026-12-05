@@ -1,7 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import AgentHeader from './AgentHeader'
-import { loadExpenses, saveExpenses, type ExpenseCategory, type ExpenseEntry } from './expenses'
+import {
+  loadExpenses,
+  saveExpenses,
+  type ExpenseCategory,
+  type ExpenseEntry,
+  type ExpenseStatus,
+} from './expenses'
 import './AgentsPage.css'
 
 const expenseCategories: Record<ExpenseCategory, { title: string; description: string }> = {
@@ -49,9 +55,25 @@ function ExpensesPage() {
   const [expenses, setExpenses] = useState<ExpenseEntry[]>(loadExpenses)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [date, setDate] = useState(getLocalDateValue)
-  const [description, setDescription] = useState('')
-  const [amount, setAmount] = useState('')
+  const [name, setName] = useState('')
+  const [series, setSeries] = useState('')
+  const [totalAmount, setTotalAmount] = useState('')
+  const [paidAmount, setPaidAmount] = useState('')
+  const [dues, setDues] = useState('')
+  const [status, setStatus] = useState<ExpenseStatus>('remaining')
   const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    setIsFormOpen(false)
+    setDate(getLocalDateValue())
+    setName('')
+    setSeries('')
+    setTotalAmount('')
+    setPaidAmount('')
+    setDues('')
+    setStatus('remaining')
+    setNotice('')
+  }, [category])
 
   if (!category) {
     return <Navigate replace to="/dashboard" />
@@ -61,13 +83,17 @@ function ExpensesPage() {
   const categoryExpenses = expenses
     .filter((expense) => expense.category === category)
     .sort((left, right) => right.date.localeCompare(left.date))
-  const total = categoryExpenses.reduce((sum, expense) => sum + expense.amount, 0)
+  const total = categoryExpenses.reduce((sum, expense) => sum + expense.totalAmount, 0)
 
   function closeForm() {
     setIsFormOpen(false)
     setDate(getLocalDateValue())
-    setDescription('')
-    setAmount('')
+    setName('')
+    setSeries('')
+    setTotalAmount('')
+    setPaidAmount('')
+    setDues('')
+    setStatus('remaining')
     setNotice('')
   }
 
@@ -77,23 +103,55 @@ function ExpensesPage() {
       return
     }
 
-    const numericAmount = Number(amount)
-    const trimmedDescription = description.trim()
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setNotice('Enter an expense amount greater than zero.')
+    const numericTotal = Number(totalAmount)
+    const numericPaid = Number(paidAmount)
+    if (!Number.isFinite(numericTotal) || numericTotal <= 0) {
+      setNotice('Enter a total amount greater than zero.')
       return
     }
-    if (!trimmedDescription) {
-      setNotice('Enter a description for this expense.')
+    if (!Number.isFinite(numericPaid) || numericPaid < 0) {
+      setNotice('Enter a valid paid amount of zero or greater.')
       return
     }
 
-    const nextExpense: ExpenseEntry = {
-      id: crypto.randomUUID(),
-      category,
-      date,
-      description: trimmedDescription,
-      amount: numericAmount,
+    let nextExpense: ExpenseEntry
+    if (category === 'software') {
+      const trimmedName = name.trim()
+      const numericDues = Number(dues)
+      if (!trimmedName) {
+        setNotice('Enter a name for this software expense.')
+        return
+      }
+      if (!Number.isFinite(numericDues) || numericDues < 0) {
+        setNotice('Enter valid dues of zero or greater.')
+        return
+      }
+
+      nextExpense = {
+        id: crypto.randomUUID(),
+        category,
+        date,
+        name: trimmedName,
+        totalAmount: numericTotal,
+        paidAmount: numericPaid,
+        dues: numericDues,
+      }
+    } else {
+      const trimmedSeries = series.trim()
+      if (!trimmedSeries) {
+        setNotice('Enter a series for this expense.')
+        return
+      }
+
+      nextExpense = {
+        id: crypto.randomUUID(),
+        category,
+        series: trimmedSeries,
+        date,
+        totalAmount: numericTotal,
+        paidAmount: numericPaid,
+        status,
+      }
     }
     const nextExpenses = [nextExpense, ...expenses]
 
@@ -120,7 +178,7 @@ function ExpensesPage() {
             <p>{categoryInfo.description}</p>
           </div>
           <div aria-label={`Total recorded ${currencyFormatter.format(total)}`} className="expense-total-card">
-            <span>Total recorded</span>
+            <span>Total amount</span>
             <strong>{currencyFormatter.format(total)}</strong>
           </div>
         </section>
@@ -147,41 +205,136 @@ function ExpensesPage() {
 
           {isFormOpen && (
             <form className="expense-form" onSubmit={handleSubmit}>
-              <div className="expense-form-grid">
-                <div className="record-input-field">
-                  <label htmlFor="expenseDate">Expense date</label>
-                  <input
-                    id="expenseDate"
-                    onChange={(event) => setDate(event.target.value)}
-                    required
-                    type="date"
-                    value={date}
-                  />
-                </div>
-                <div className="record-input-field">
-                  <label htmlFor="expenseAmount">Amount (₹)</label>
-                  <input
-                    id="expenseAmount"
-                    min="0.01"
-                    onChange={(event) => setAmount(event.target.value)}
-                    required
-                    step="0.01"
-                    type="number"
-                    value={amount}
-                  />
-                </div>
-                <div className="record-input-field expense-description-field">
-                  <label htmlFor="expenseDescription">Description</label>
-                  <input
-                    id="expenseDescription"
-                    maxLength={140}
-                    onChange={(event) => setDescription(event.target.value)}
-                    placeholder="Subscription, hosting plan, or expense details"
-                    required
-                    value={description}
-                  />
-                </div>
+              <div className={`expense-form-grid ${category === 'software' ? 'software' : 'infrastructure'}`}>
+                {category === 'software' ? (
+                  <>
+                    <div className="record-input-field">
+                      <label htmlFor="expenseName">Name</label>
+                      <input
+                        id="expenseName"
+                        maxLength={140}
+                        onChange={(event) => setName(event.target.value)}
+                        placeholder="Software or subscription name"
+                        required
+                        value={name}
+                      />
+                    </div>
+                    <div className="record-input-field">
+                      <label htmlFor="expenseDate">Expense date</label>
+                      <input
+                        id="expenseDate"
+                        onChange={(event) => setDate(event.target.value)}
+                        required
+                        type="date"
+                        value={date}
+                      />
+                    </div>
+                    <div className="record-input-field">
+                      <label htmlFor="expenseTotalAmount">Total amount (₹)</label>
+                      <input
+                        id="expenseTotalAmount"
+                        min="0.01"
+                        onChange={(event) => setTotalAmount(event.target.value)}
+                        required
+                        step="0.01"
+                        type="number"
+                        value={totalAmount}
+                      />
+                    </div>
+                    <div className="record-input-field">
+                      <label htmlFor="expensePaidAmount">Paid amount (₹)</label>
+                      <input
+                        id="expensePaidAmount"
+                        min="0"
+                        onChange={(event) => setPaidAmount(event.target.value)}
+                        required
+                        step="0.01"
+                        type="number"
+                        value={paidAmount}
+                      />
+                    </div>
+                    <div className="record-input-field">
+                      <label htmlFor="expenseDues">Dues (₹)</label>
+                      <input
+                        id="expenseDues"
+                        min="0"
+                        onChange={(event) => setDues(event.target.value)}
+                        required
+                        step="0.01"
+                        type="number"
+                        value={dues}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="record-input-field">
+                      <label htmlFor="expenseSeries">Series</label>
+                      <input
+                        id="expenseSeries"
+                        maxLength={140}
+                        onChange={(event) => setSeries(event.target.value)}
+                        placeholder="Series or service name"
+                        required
+                        value={series}
+                      />
+                    </div>
+                    <div className="record-input-field">
+                      <label htmlFor="expenseDate">Date</label>
+                      <input
+                        id="expenseDate"
+                        onChange={(event) => setDate(event.target.value)}
+                        required
+                        type="date"
+                        value={date}
+                      />
+                    </div>
+                    <div className="record-input-field">
+                      <label htmlFor="expenseTotalAmount">Total amount (₹)</label>
+                      <input
+                        id="expenseTotalAmount"
+                        min="0.01"
+                        onChange={(event) => setTotalAmount(event.target.value)}
+                        required
+                        step="0.01"
+                        type="number"
+                        value={totalAmount}
+                      />
+                    </div>
+                    <div className="record-input-field">
+                      <label htmlFor="expensePaidAmount">Paid amount (₹)</label>
+                      <input
+                        id="expensePaidAmount"
+                        min="0"
+                        onChange={(event) => setPaidAmount(event.target.value)}
+                        required
+                        step="0.01"
+                        type="number"
+                        value={paidAmount}
+                      />
+                    </div>
+                    <div className="record-input-field">
+                      <label htmlFor="expenseStatus">Status</label>
+                      <select
+                        id="expenseStatus"
+                        onChange={(event) => {
+                          const nextStatus = event.target.value
+                          if (nextStatus === 'paid' || nextStatus === 'remaining') {
+                            setStatus(nextStatus)
+                          }
+                        }}
+                        value={status}
+                      >
+                        <option value="paid">Paid</option>
+                        <option value="remaining">Remaining</option>
+                      </select>
+                    </div>
+                  </>
+                )}
               </div>
+              <p className="expense-form-hint">
+                Amounts and {category === 'software' ? 'dues' : 'status'} are entered manually.
+              </p>
               {notice && <p aria-live="polite" className="record-form-notice" role="status">{notice}</p>}
               <div className="expense-form-actions">
                 <button className="record-cancel-button" onClick={closeForm} type="button">Cancel</button>
@@ -194,11 +347,37 @@ function ExpensesPage() {
             <ul aria-label={`${categoryInfo.title} entries`} className="expense-entry-list">
               {categoryExpenses.map((expense) => (
                 <li className="expense-entry" key={expense.id}>
-                  <div className="expense-entry-description">
-                    <strong>{expense.description}</strong>
-                    <time dateTime={expense.date}>{formatExpenseDate(expense.date)}</time>
+                  <div className="expense-entry-heading">
+                    <div className="expense-entry-description">
+                      <strong>{expense.category === 'software' ? expense.name : expense.series}</strong>
+                      <time dateTime={expense.date}>{formatExpenseDate(expense.date)}</time>
+                    </div>
                   </div>
-                  <strong className="expense-entry-amount">{currencyFormatter.format(expense.amount)}</strong>
+                  <dl className="expense-entry-values">
+                    <div>
+                      <dt>Total amount</dt>
+                      <dd>{currencyFormatter.format(expense.totalAmount)}</dd>
+                    </div>
+                    <div>
+                      <dt>Paid amount</dt>
+                      <dd>{currencyFormatter.format(expense.paidAmount)}</dd>
+                    </div>
+                    {expense.category === 'software' ? (
+                      <div>
+                        <dt>Dues</dt>
+                        <dd>{currencyFormatter.format(expense.dues)}</dd>
+                      </div>
+                    ) : (
+                      <div>
+                        <dt>Status</dt>
+                        <dd>
+                          <span className={`expense-status ${expense.status}`}>
+                            {expense.status === 'paid' ? 'Paid' : 'Remaining'}
+                          </span>
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
                 </li>
               ))}
             </ul>

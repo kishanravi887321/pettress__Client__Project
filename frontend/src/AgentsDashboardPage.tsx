@@ -99,7 +99,7 @@ function AgentsDashboardPage() {
                 Your Agents
               </h1>
               <p className="mt-1 text-sm text-[#232E32]/60">
-                Manage agent contacts, journey PNRs, and settlement balances in one place.
+                Manage agent contacts, journey PNRs, and outstanding payments in one place.
               </p>
             </div>
             <button

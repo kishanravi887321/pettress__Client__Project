@@ -328,15 +328,6 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                 <h3 className="text-base font-bold text-[#232E32]">
                   {editingSaleId ? 'Update sale' : 'Add sale'}
                 </h3>
-                <button
-                  type="button"
-                  onClick={closeForm}
-                  disabled={isSaving}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-3 py-1 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC]"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Cancel
-                </button>
               </div>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="flex flex-col gap-1.5">

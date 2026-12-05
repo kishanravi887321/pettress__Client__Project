@@ -2,12 +2,28 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 const userEmailKey = 'train-info-user-email'
 
+type ProductCategory = 'software' | 'ip' | 'vps'
+
+function getActiveProductCategory(pathname: string): ProductCategory | null {
+  if (pathname === '/expenses/software' || pathname === '/sales/software') {
+    return 'software'
+  }
+  if (pathname === '/expenses/ip' || pathname === '/sales/ip') {
+    return 'ip'
+  }
+  if (pathname === '/expenses/vps' || pathname === '/sales/vps') {
+    return 'vps'
+  }
+  return null
+}
+
 function AgentHeader() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const email = sessionStorage.getItem(userEmailKey) ?? ''
   const initial = email.charAt(0).toUpperCase() || 'T'
   const isAgentsActive = pathname === '/dashboard' || pathname.startsWith('/agents/')
+  const activeProductCategory = getActiveProductCategory(pathname)
 
   function handleSignOut() {
     sessionStorage.removeItem(userEmailKey)
@@ -39,70 +55,49 @@ function AgentHeader() {
           </svg>
           Your agents
         </Link>
-        <Link
-          aria-current={pathname === '/expenses/software' ? 'page' : undefined}
-          className={`agents-nav-link${pathname === '/expenses/software' ? ' active' : ''}`}
-          to="/expenses/software"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-            <path d="M6 3.75h8.5l3.75 3.75v12.75H6z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.5" />
-            <path d="M14 3.75V8h4.25M9 12h6M9 15.5h6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
-          </svg>
-          Software expenses
-        </Link>
-        <Link
-          aria-current={pathname === '/expenses/vps' ? 'page' : undefined}
-          className={`agents-nav-link${pathname === '/expenses/vps' ? ' active' : ''}`}
-          to="/expenses/vps"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-            <rect x="4" y="4.25" width="16" height="6.25" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-            <rect x="4" y="13.5" width="16" height="6.25" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M7.5 7.4h.1m3.1 0h5m-8.2 9.2h.1m3.1 0h5" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
-          </svg>
-          VPS expenses
-        </Link>
-        <Link
-          aria-current={pathname === '/expenses/ip' ? 'page' : undefined}
-          className={`agents-nav-link${pathname === '/expenses/ip' ? ' active' : ''}`}
-          to="/expenses/ip"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="8.25" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M3.9 12h16.2M12 3.75c2.1 2.2 3.1 4.95 3.1 8.25s-1 6.05-3.1 8.25c-2.1-2.2-3.1-4.95-3.1-8.25s1-6.05 3.1-8.25Z" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
-          IP expenses
-        </Link>
-        <Link
-          aria-current={pathname === '/sales/software' ? 'page' : undefined}
-          className={`agents-nav-link${pathname === '/sales/software' ? ' active' : ''}`}
-          to="/sales/software"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-            <path d="M4.25 6.5h15.5v13h-15.5zM4.25 10h15.5M8 14h3m-3 3h7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
-          </svg>
-          Software sales
-        </Link>
-        <Link
-          aria-current={pathname === '/sales/vps' ? 'page' : undefined}
-          className={`agents-nav-link${pathname === '/sales/vps' ? ' active' : ''}`}
-          to="/sales/vps"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-            <path d="M4.25 6.5h15.5v13h-15.5zM4.25 10h15.5M8 14h3m-3 3h7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
-          </svg>
-          VPS sales
-        </Link>
-        <Link
-          aria-current={pathname === '/sales/ip' ? 'page' : undefined}
-          className={`agents-nav-link${pathname === '/sales/ip' ? ' active' : ''}`}
-          to="/sales/ip"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-            <path d="M4.25 6.5h15.5v13h-15.5zM4.25 10h15.5M8 14h3m-3 3h7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
-          </svg>
-          IP sales
-        </Link>
+        <details className="agents-nav-group" open={activeProductCategory === 'software'}>
+          <summary className={`agents-nav-link agents-nav-group-toggle${activeProductCategory === 'software' ? ' active' : ''}`}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+              <path d="M6 3.75h8.5l3.75 3.75v12.75H6z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.5" />
+              <path d="M14 3.75V8h4.25M9 12h6M9 15.5h6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
+            </svg>
+            Software
+            <span aria-hidden="true" className="agents-nav-chevron">⌄</span>
+          </summary>
+          <div className="agents-subnav">
+            <Link aria-current={pathname === '/expenses/software' ? 'page' : undefined} className={`agents-subnav-link${pathname === '/expenses/software' ? ' active' : ''}`} to="/expenses/software">Expenses</Link>
+            <Link aria-current={pathname === '/sales/software' ? 'page' : undefined} className={`agents-subnav-link${pathname === '/sales/software' ? ' active' : ''}`} to="/sales/software">Sales</Link>
+          </div>
+        </details>
+        <details className="agents-nav-group" open={activeProductCategory === 'ip'}>
+          <summary className={`agents-nav-link agents-nav-group-toggle${activeProductCategory === 'ip' ? ' active' : ''}`}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="8.25" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M3.9 12h16.2M12 3.75c2.1 2.2 3.1 4.95 3.1 8.25s-1 6.05-3.1 8.25c-2.1-2.2-3.1-4.95-3.1-8.25s1-6.05 3.1-8.25Z" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+            IP
+            <span aria-hidden="true" className="agents-nav-chevron">⌄</span>
+          </summary>
+          <div className="agents-subnav">
+            <Link aria-current={pathname === '/expenses/ip' ? 'page' : undefined} className={`agents-subnav-link${pathname === '/expenses/ip' ? ' active' : ''}`} to="/expenses/ip">Expenses</Link>
+            <Link aria-current={pathname === '/sales/ip' ? 'page' : undefined} className={`agents-subnav-link${pathname === '/sales/ip' ? ' active' : ''}`} to="/sales/ip">Sales</Link>
+          </div>
+        </details>
+        <details className="agents-nav-group" open={activeProductCategory === 'vps'}>
+          <summary className={`agents-nav-link agents-nav-group-toggle${activeProductCategory === 'vps' ? ' active' : ''}`}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+              <rect x="4" y="4.25" width="16" height="6.25" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+              <rect x="4" y="13.5" width="16" height="6.25" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M7.5 7.4h.1m3.1 0h5m-8.2 9.2h.1m3.1 0h5" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
+            </svg>
+            VPS
+            <span aria-hidden="true" className="agents-nav-chevron">⌄</span>
+          </summary>
+          <div className="agents-subnav">
+            <Link aria-current={pathname === '/expenses/vps' ? 'page' : undefined} className={`agents-subnav-link${pathname === '/expenses/vps' ? ' active' : ''}`} to="/expenses/vps">Expenses</Link>
+            <Link aria-current={pathname === '/sales/vps' ? 'page' : undefined} className={`agents-subnav-link${pathname === '/sales/vps' ? ' active' : ''}`} to="/sales/vps">Sales</Link>
+          </div>
+        </details>
         <Link
           aria-current={pathname === '/files' ? 'page' : undefined}
           className={`agents-nav-link${pathname === '/files' ? ' active' : ''}`}

@@ -53,7 +53,7 @@ function AgentHeader() {
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
             <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5A1.5 1.5 0 0 1 12 5.5v5a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 4 10.5v-5ZM14 5.5A1.5 1.5 0 0 1 15.5 4h3A1.5 1.5 0 0 1 20 5.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 14 8.5v-3ZM4 16.5A1.5 1.5 0 0 1 5.5 15h3A1.5 1.5 0 0 1 10 16.5v3A1.5 1.5 0 0 1 8.5 21h-3A1.5 1.5 0 0 1 4 19.5v-3ZM12 15.5A1.5 1.5 0 0 1 13.5 14h5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-4Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.5" />
           </svg>
-          Your agents
+          Dashboard
         </Link>
         <details className="agents-nav-group" open={activeProductCategory === 'software'}>
           <summary className={`agents-nav-link agents-nav-group-toggle${activeProductCategory === 'software' ? ' active' : ''}`}>

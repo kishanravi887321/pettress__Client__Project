@@ -11,11 +11,31 @@ import {
 } from './agents'
 import './AgentsPage.css'
 
-type RecordForm = Omit<AgentRecord, 'id' | 'passengerCount'> & {
+type RecordForm = Omit<
+  AgentRecord,
+  'id' | 'passengerCount' | 'farePrice' | 'totalAmount' | 'paymentReceived' | 'remainingDues' | 'profit'
+> & {
   passengerCount: string
+  farePrice: string
+  totalAmount: string
+  paymentReceived: string
+  remainingDues: string
+  profit: string
 }
 
 const paymentMethods: PaymentMethod[] = ['Cash', 'UPI', 'Bank transfer', 'Card', 'Other']
+const financialFields = [
+  { field: 'farePrice', label: 'Fare price' },
+  { field: 'totalAmount', label: 'Total amount' },
+  { field: 'paymentReceived', label: 'Payment received' },
+  { field: 'remainingDues', label: 'Remaining dues' },
+  { field: 'profit', label: 'Profit' },
+] as const
+const rupeeFormatter = new Intl.NumberFormat('en-IN', {
+  maximumFractionDigits: 2,
+  style: 'currency',
+  currency: 'INR',
+})
 
 function getLocalDateValue() {
   const date = new Date()
@@ -31,8 +51,13 @@ function createEmptyRecordForm(): RecordForm {
     from: '',
     to: '',
     passengerCount: '1',
+    farePrice: '0',
+    totalAmount: '0',
+    paymentReceived: '0',
+    remainingDues: '0',
+    profit: '0',
     paymentMethod: 'UPI',
-    paymentStatus: 'advance',
+    paymentStatus: 'remaining',
   }
 }
 
@@ -43,8 +68,12 @@ function formatJourneyDate(value: string) {
     : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+function formatAmount(value: number) {
+  return rupeeFormatter.format(value)
+}
+
 function getPaymentStatusLabel(status: PaymentStatus) {
-  return status === 'advance' ? 'Advance' : 'Remaining'
+  return status === 'paid' ? 'Paid' : 'Remaining'
 }
 
 function AgentDetailsPage() {
@@ -78,6 +107,11 @@ function AgentDetailsPage() {
       from: record.from,
       to: record.to,
       passengerCount: String(record.passengerCount),
+      farePrice: String(record.farePrice),
+      totalAmount: String(record.totalAmount),
+      paymentReceived: String(record.paymentReceived),
+      remainingDues: String(record.remainingDues),
+      profit: String(record.profit),
       paymentMethod: record.paymentMethod,
       paymentStatus: record.paymentStatus,
     })
@@ -101,6 +135,21 @@ function AgentDetailsPage() {
       return
     }
 
+    const financialAmounts: Pick<
+      AgentRecord,
+      'farePrice' | 'totalAmount' | 'paymentReceived' | 'remainingDues' | 'profit'
+    > = {
+      farePrice: Number(recordForm.farePrice),
+      totalAmount: Number(recordForm.totalAmount),
+      paymentReceived: Number(recordForm.paymentReceived),
+      remainingDues: Number(recordForm.remainingDues),
+      profit: Number(recordForm.profit),
+    }
+    if (Object.values(financialAmounts).some((amount) => !Number.isFinite(amount) || amount < 0)) {
+      setNotice('Enter valid amounts that are zero or greater.')
+      return
+    }
+
     const from = recordForm.from.trim()
     const to = recordForm.to.trim()
     if (from.toLocaleLowerCase() === to.toLocaleLowerCase()) {
@@ -115,6 +164,7 @@ function AgentDetailsPage() {
       from,
       to,
       passengerCount,
+      ...financialAmounts,
       paymentMethod: recordForm.paymentMethod,
       paymentStatus: recordForm.paymentStatus,
     }
@@ -252,6 +302,20 @@ function AgentDetailsPage() {
                         value={recordForm.passengerCount}
                       />
                     </div>
+                    {financialFields.map(({ field, label }) => (
+                      <div className="record-input-field" key={field}>
+                        <label htmlFor={`record-${field}`}>{label} (₹)</label>
+                        <input
+                          id={`record-${field}`}
+                          min="0"
+                          onChange={(event) => updateRecordForm(field, event.target.value)}
+                          required
+                          step="0.01"
+                          type="number"
+                          value={recordForm[field]}
+                        />
+                      </div>
+                    ))}
                     <div className="record-input-field">
                       <label htmlFor="recordPaymentMethod">Payment method</label>
                       <select
@@ -275,18 +339,19 @@ function AgentDetailsPage() {
                         id="recordPaymentStatus"
                         onChange={(event) => {
                           const status = event.target.value
-                          if (status === 'advance' || status === 'remaining') {
+                          if (status === 'paid' || status === 'remaining') {
                             updateRecordForm('paymentStatus', status)
                           }
                         }}
                         value={recordForm.paymentStatus}
                       >
-                        <option value="advance">Advance</option>
+                        <option value="paid">Paid</option>
                         <option value="remaining">Remaining</option>
                       </select>
                     </div>
                   </div>
 
+                  <p className="record-form-hint">Enter each amount manually; values are not calculated automatically.</p>
                   {notice && <p aria-live="polite" className="record-form-notice" role="status">{notice}</p>}
                   <div className="record-form-actions">
                     <button className="record-save-button" type="submit">
@@ -297,53 +362,46 @@ function AgentDetailsPage() {
               )}
 
               {agent.records.length > 0 ? (
-                <div className="agent-record-table-wrap">
-                  <table className="agent-record-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Date</th>
-                        <th scope="col">PNR</th>
-                        <th scope="col">From – To</th>
-                        <th scope="col">Persons</th>
-                        <th scope="col">Payment</th>
-                        <th scope="col"><span className="visually-hidden">Actions</span></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {agent.records.map((record) => (
-                        <tr key={record.id}>
-                          <td data-label="Date">
-                            <time dateTime={record.journeyDate}>{formatJourneyDate(record.journeyDate)}</time>
-                          </td>
-                          <td data-label="PNR"><strong className="record-pnr">{record.pnr}</strong></td>
-                          <td data-label="From – To">
-                            <span className="record-route">
-                              {record.from}<span aria-hidden="true"> → </span>{record.to}
-                            </span>
-                          </td>
-                          <td data-label="Persons">{record.passengerCount}</td>
-                          <td data-label="Payment">
-                            <span className="record-payment">
-                              <span>{record.paymentMethod}</span>
-                              <span className={`record-payment-status ${record.paymentStatus}`}>
-                                {getPaymentStatusLabel(record.paymentStatus)}
-                              </span>
-                            </span>
-                          </td>
-                          <td className="record-action-cell">
-                            <button
-                              aria-label={`Edit PNR ${record.pnr}`}
-                              className="record-edit-button"
-                              onClick={() => editRecord(record)}
-                              type="button"
-                            >
-                              Edit
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="agent-record-list">
+                  {agent.records.map((record) => (
+                    <article className="agent-record-card" key={record.id}>
+                      <div className="agent-record-card-heading">
+                        <div>
+                          <span className="record-card-label">PNR</span>
+                          <strong className="record-pnr">{record.pnr}</strong>
+                        </div>
+                        <button
+                          aria-label={`Edit PNR ${record.pnr}`}
+                          className="record-edit-button"
+                          onClick={() => editRecord(record)}
+                          type="button"
+                        >
+                          Edit
+                        </button>
+                      </div>
+                      <div className="record-card-route">
+                        <span>{record.from}</span>
+                        <span aria-hidden="true"> → </span>
+                        <span>{record.to}</span>
+                      </div>
+                      <div className="record-card-meta">
+                        <time dateTime={record.journeyDate}>{formatJourneyDate(record.journeyDate)}</time>
+                        <span>{record.passengerCount} {record.passengerCount === 1 ? 'passenger' : 'passengers'}</span>
+                        <span>{record.paymentMethod}</span>
+                        <span className={`record-payment-status ${record.paymentStatus}`}>
+                          {getPaymentStatusLabel(record.paymentStatus)}
+                        </span>
+                      </div>
+                      <dl className="record-financial-grid">
+                        {financialFields.map(({ field, label }) => (
+                          <div key={field}>
+                            <dt>{label}</dt>
+                            <dd>{formatAmount(record[field])}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </article>
+                  ))}
                 </div>
               ) : (
                 <div className="agent-records-empty">

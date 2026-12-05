@@ -1,5 +1,5 @@
 export type PaymentMethod = 'Cash' | 'UPI' | 'Bank transfer' | 'Card' | 'Other'
-export type PaymentStatus = 'advance' | 'remaining'
+export type PaymentStatus = 'paid' | 'remaining'
 
 export type AgentRecord = {
   id: string
@@ -8,6 +8,11 @@ export type AgentRecord = {
   from: string
   to: string
   passengerCount: number
+  farePrice: number
+  totalAmount: number
+  paymentReceived: number
+  remainingDues: number
+  profit: number
   paymentMethod: PaymentMethod
   paymentStatus: PaymentStatus
 }
@@ -33,8 +38,13 @@ const demoAgents: Agent[] = [
       from: 'Mumbai Central',
       to: 'Ahmedabad Junction',
       passengerCount: 2,
+      farePrice: 1800,
+      totalAmount: 2200,
+      paymentReceived: 1000,
+      remainingDues: 1200,
+      profit: 400,
       paymentMethod: 'UPI',
-      paymentStatus: 'advance',
+      paymentStatus: 'remaining',
     }],
   },
   {
@@ -48,14 +58,28 @@ const demoAgents: Agent[] = [
       from: 'Bengaluru City',
       to: 'Chennai Central',
       passengerCount: 1,
+      farePrice: 780,
+      totalAmount: 950,
+      paymentReceived: 950,
+      remainingDues: 0,
+      profit: 170,
       paymentMethod: 'Cash',
-      paymentStatus: 'remaining',
+      paymentStatus: 'paid',
     }],
   },
   { id: 'demo-agent-3', name: 'Kabir Patel', phone: '+91 00000 10003', records: [] },
 ]
 
 type AgentContact = Pick<Agent, 'id' | 'name' | 'phone'>
+
+type LegacyAgentRecord = Omit<
+  AgentRecord,
+  'farePrice' | 'totalAmount' | 'paymentReceived' | 'remainingDues' | 'profit' | 'paymentStatus'
+> & {
+  paymentStatus: 'advance' | 'remaining'
+}
+
+const financialFields = ['farePrice', 'totalAmount', 'paymentReceived', 'remainingDues', 'profit'] as const
 
 function isAgentContact(value: unknown): value is AgentContact {
   if (typeof value !== 'object' || value === null) {
@@ -89,10 +113,59 @@ function isAgentRecord(value: unknown): value is AgentRecord {
     && typeof value.passengerCount === 'number'
     && Number.isInteger(value.passengerCount)
     && value.passengerCount > 0
+    && financialFields.every((field) =>
+      field in value
+      && typeof value[field] === 'number'
+      && Number.isFinite(value[field])
+      && value[field] >= 0,
+    )
+    && 'paymentMethod' in value
+    && ['Cash', 'UPI', 'Bank transfer', 'Card', 'Other'].includes(String(value.paymentMethod))
+    && 'paymentStatus' in value
+    && ['paid', 'remaining'].includes(String(value.paymentStatus))
+}
+
+function isLegacyAgentRecord(value: unknown): value is LegacyAgentRecord {
+  if (typeof value !== 'object' || value === null || financialFields.some((field) => field in value)) {
+    return false
+  }
+
+  return 'id' in value
+    && typeof value.id === 'string'
+    && 'journeyDate' in value
+    && typeof value.journeyDate === 'string'
+    && 'pnr' in value
+    && typeof value.pnr === 'string'
+    && 'from' in value
+    && typeof value.from === 'string'
+    && 'to' in value
+    && typeof value.to === 'string'
+    && 'passengerCount' in value
+    && typeof value.passengerCount === 'number'
+    && Number.isInteger(value.passengerCount)
+    && value.passengerCount > 0
     && 'paymentMethod' in value
     && ['Cash', 'UPI', 'Bank transfer', 'Card', 'Other'].includes(String(value.paymentMethod))
     && 'paymentStatus' in value
     && ['advance', 'remaining'].includes(String(value.paymentStatus))
+}
+
+function migrateLegacyRecord(record: LegacyAgentRecord): AgentRecord {
+  const demoRecord = demoAgents
+    .flatMap((agent) => agent.records)
+    .find((sample) => sample.id === record.id)
+
+  return {
+    ...record,
+    farePrice: demoRecord?.farePrice ?? 0,
+    totalAmount: demoRecord?.totalAmount ?? 0,
+    paymentReceived: demoRecord?.paymentReceived ?? 0,
+    remainingDues: demoRecord?.remainingDues ?? 0,
+    profit: demoRecord?.profit ?? 0,
+    paymentStatus: record.paymentStatus === 'advance'
+      ? 'remaining'
+      : demoRecord?.paymentStatus ?? 'remaining',
+  }
 }
 
 export function loadAgents(): Agent[] {
@@ -117,7 +190,7 @@ export function loadAgents(): Agent[] {
     const records = 'records' in value
       ? value.records
       : demoAgents.find((agent) => agent.id === value.id)?.records ?? []
-    if (!Array.isArray(records) || !records.every(isAgentRecord)) {
+    if (!Array.isArray(records)) {
       throw new Error('Saved journey records are invalid. Clear the saved agent list and try again.')
     }
 
@@ -125,7 +198,15 @@ export function loadAgents(): Agent[] {
       id: value.id,
       name: value.name,
       phone: value.phone,
-      records,
+      records: records.map((record) => {
+        if (isAgentRecord(record)) {
+          return record
+        }
+        if (isLegacyAgentRecord(record)) {
+          return migrateLegacyRecord(record)
+        }
+        throw new Error('Saved journey records are invalid. Clear the saved agent list and try again.')
+      }),
     })
   }
 

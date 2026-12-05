@@ -1,6 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Pencil, Phone, Plus, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  Pencil,
+  Phone,
+  Plus,
+  X,
+} from 'lucide-react'
 import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate } from './dates'
@@ -97,10 +105,15 @@ function AgentDetailsPage() {
   const { agentId } = useParams()
   const [agents, setAgents] = useState<Agent[]>(loadAgents)
   const agent = agents.find((savedAgent) => savedAgent.id === agentId)
+  const [quotaFilter, setQuotaFilter] = useState<'all' | JourneyQuota>('all')
+  const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null)
   const [isRecordFormOpen, setIsRecordFormOpen] = useState(false)
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null)
   const [recordForm, setRecordForm] = useState<RecordForm>(createEmptyRecordForm)
   const [notice, setNotice] = useState('')
+  const filteredRecords = (agent?.records ?? []).filter(
+    (record) => quotaFilter === 'all' || record.quota === quotaFilter,
+  )
 
   function closeRecordForm() {
     setIsRecordFormOpen(false)
@@ -509,82 +522,151 @@ function AgentDetailsPage() {
                 </form>
               )}
 
+              <div
+                aria-label="Filter journey records by quota"
+                className="mt-5 flex flex-wrap items-center gap-1.5"
+              >
+                <span className="mr-1 text-xs font-semibold text-[#232E32]/55">
+                  Quota:
+                </span>
+                {(['all', ...journeyQuotas] as const).map((quota) => (
+                  <button
+                    key={quota}
+                    type="button"
+                    aria-pressed={quotaFilter === quota}
+                    onClick={() => setQuotaFilter(quota)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      quotaFilter === quota
+                        ? 'bg-[#232E32] text-white shadow-sm'
+                        : 'bg-[#EBEBEC]/75 text-[#232E32]/70 hover:bg-[#EBEBEC] hover:text-[#232E32]'
+                    }`}
+                  >
+                    {quota === 'all' ? 'All' : quota}
+                  </button>
+                ))}
+              </div>
+
               {agent.records.length > 0 ? (
-                <div className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                  {agent.records.map((record) => (
-                    <article
-                      key={record.id}
-                      className="rounded-2xl border border-[#232E32]/8 bg-[#EBEBEC]/30 p-4 transition-colors hover:bg-[#EBEBEC]/50"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <span className="text-[11px] font-bold tracking-wider text-[#232E32]/45 uppercase">
-                            PNR
-                          </span>
-                          <p className="text-base font-bold text-[#232E32]">
-                            {record.pnr}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          aria-label={`Edit PNR ${record.pnr}`}
-                          onClick={() => editRecord(record)}
-                          className="inline-flex items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-3 py-1 text-xs font-semibold text-[#232E32] hover:border-[#1B47DB] hover:text-[#1B47DB]"
-                        >
-                          <Pencil className="h-3 w-3" />
-                          Edit
-                        </button>
-                      </div>
+                filteredRecords.length > 0 ? (
+                  <div className="mt-4 grid grid-cols-1 gap-2.5">
+                    {filteredRecords.map((record) => {
+                      const isExpanded = expandedRecordId === record.id
+                      const recordDetailsId = `record-details-${record.id}`
 
-                      <div className="mt-2 flex items-center gap-2 text-sm font-semibold text-[#232E32]">
-                        <span>{record.from}</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-[#1B47DB]" />
-                        <span>{record.to}</span>
-                      </div>
-
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
-                        <time
-                          dateTime={record.journeyDate}
-                          className="rounded-full bg-white px-2.5 py-0.5 font-medium text-[#232E32]/70"
+                      return (
+                        <article
+                          key={record.id}
+                          className="overflow-hidden rounded-2xl border border-[#232E32]/8 bg-white transition-colors hover:border-[#232E32]/15"
                         >
-                          {formatDate(record.journeyDate)}
-                        </time>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 font-medium text-[#232E32]/70">
-                          {record.passengerCount}{' '}
-                          {record.passengerCount === 1
-                            ? 'passenger'
-                            : 'passengers'}
-                        </span>
-                        <span className="rounded-full bg-[#C6C3D7]/40 px-2.5 py-0.5 font-semibold text-[#232E32]">
-                          {record.quota}
-                        </span>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 font-medium text-[#232E32]/70">
-                          {record.paymentMethod}
-                        </span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 font-semibold ${
-                            record.paymentStatus === 'paid'
-                              ? 'bg-[#1B47DB]/12 text-[#1B47DB]'
-                              : 'bg-[#B26552]/14 text-[#B26552]'
-                          }`}
-                        >
-                          {getPaymentStatusLabel(record.paymentStatus)}
-                        </span>
-                      </div>
-
-                      <dl className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#232E32]/8 pt-3 text-xs sm:grid-cols-3">
-                        {financialFields.map(({ field, label }) => (
-                          <div key={field}>
-                            <dt className="text-[#232E32]/55">{label}</dt>
-                            <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
-                              {formatAmount(record[field])}
-                            </dd>
+                          <div className="flex items-center gap-2 p-3 sm:p-4">
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              aria-controls={recordDetailsId}
+                              onClick={() =>
+                                setExpandedRecordId((currentId) =>
+                                  currentId === record.id ? null : record.id,
+                                )
+                              }
+                              className="min-w-0 flex-1 text-left"
+                            >
+                              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="min-w-0">
+                                  <span className="text-[10px] font-bold tracking-wider text-[#232E32]/45 uppercase">
+                                    PNR
+                                  </span>
+                                  <p className="truncate text-sm font-bold text-[#232E32]">
+                                    {record.pnr}
+                                  </p>
+                                  <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#232E32]/75">
+                                    <span className="truncate">{record.from}</span>
+                                    <ArrowRight className="h-3 w-3 shrink-0 text-[#1B47DB]" />
+                                    <span className="truncate">{record.to}</span>
+                                  </div>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                  <time
+                                    dateTime={record.journeyDate}
+                                    className="rounded-full bg-[#EBEBEC]/75 px-2.5 py-1 font-medium text-[#232E32]/70"
+                                  >
+                                    {formatDate(record.journeyDate)}
+                                  </time>
+                                  <span className="rounded-full bg-[#C6C3D7]/40 px-2.5 py-1 font-semibold text-[#232E32]">
+                                    {record.quota}
+                                  </span>
+                                  <span className="font-bold text-[#232E32] tabular-nums">
+                                    {formatAmount(record.totalAmount)}
+                                  </span>
+                                  <ChevronDown
+                                    aria-hidden="true"
+                                    className={`h-4 w-4 text-[#232E32]/50 transition-transform ${
+                                      isExpanded ? 'rotate-180' : ''
+                                    }`}
+                                  />
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Edit PNR ${record.pnr}`}
+                              onClick={() => editRecord(record)}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#232E32] hover:border-[#1B47DB] hover:text-[#1B47DB] sm:px-3"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              <span className="hidden sm:inline">Edit</span>
+                            </button>
                           </div>
-                        ))}
-                      </dl>
-                    </article>
-                  ))}
-                </div>
+
+                          <div
+                            id={recordDetailsId}
+                            hidden={!isExpanded}
+                            className="border-t border-[#232E32]/8 bg-[#EBEBEC]/25 px-4 pb-4"
+                          >
+                            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                              <span className="rounded-full bg-white px-2.5 py-1 font-medium text-[#232E32]/70">
+                                {record.passengerCount}{' '}
+                                {record.passengerCount === 1
+                                  ? 'passenger'
+                                  : 'passengers'}
+                              </span>
+                              <span className="rounded-full bg-white px-2.5 py-1 font-medium text-[#232E32]/70">
+                                {record.paymentMethod}
+                              </span>
+                              <span
+                                className={`rounded-full px-2.5 py-1 font-semibold ${
+                                  record.paymentStatus === 'paid'
+                                    ? 'bg-[#1B47DB]/12 text-[#1B47DB]'
+                                    : 'bg-[#B26552]/14 text-[#B26552]'
+                                }`}
+                              >
+                                {getPaymentStatusLabel(record.paymentStatus)}
+                              </span>
+                            </div>
+                            <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-[#232E32]/8 pt-3 text-xs sm:grid-cols-3 lg:grid-cols-5">
+                              {financialFields.map(({ field, label }) => (
+                                <div key={field}>
+                                  <dt className="text-[#232E32]/55">{label}</dt>
+                                  <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
+                                    {formatAmount(record[field])}
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="mt-6 rounded-2xl border border-dashed border-[#232E32]/15 py-8 text-center">
+                    <h3 className="text-sm font-bold text-[#232E32]">
+                      No journeys for this quota
+                    </h3>
+                    <p className="mt-1 text-xs text-[#232E32]/60">
+                      Choose another quota or select All to view every journey.
+                    </p>
+                  </div>
+                )
               ) : (
                 <div className="mt-6 rounded-2xl border border-dashed border-[#232E32]/15 py-10 text-center">
                   <h3 className="text-sm font-bold text-[#232E32]">

@@ -358,7 +358,6 @@ function FintechDashboardPage() {
           aria-label="Key financial metrics"
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5"
         >
-          {/* Hero KPI Card */}
           <article className="bg-hero-mesh relative flex flex-col justify-between rounded-[24px] p-5 text-white shadow-[0_18px_36px_-14px_rgba(27,71,219,0.5)]">
             <div className="flex items-start justify-between gap-3">
               <span className="text-sm font-semibold text-white/90">
@@ -389,7 +388,60 @@ function FintechDashboardPage() {
             </div>
           </article>
 
-          {/* KPI 2: Total Profit */}
+          <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-sm font-semibold text-[#232E32]/85">
+                Total Sales
+              </span>
+              <a
+                href="#ledger-section"
+                aria-label="View sales entries in the ledger"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </div>
+            <div className="mt-4">
+              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
+                {formatCompactCurrency(kpiSummary.totalSales)}
+              </p>
+              <p className="mt-0.5 text-xs text-[#232E32]/55">
+                Software, VPS, and IP sales
+              </p>
+            </div>
+            <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
+              <TrendingUp className="h-3.5 w-3.5 text-[#1B47DB]" />
+              Total product inflows
+            </div>
+          </article>
+
+          <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-sm font-semibold text-[#232E32]/85">
+                Total Expenses
+              </span>
+              <a
+                href="#ledger-section"
+                aria-label="View expense entries in the ledger"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#B26552] hover:text-[#B26552]"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </div>
+            <div className="mt-4">
+              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
+                {formatCompactCurrency(kpiSummary.totalExpenses)}
+              </p>
+              <p className="mt-0.5 text-xs text-[#232E32]/55">
+                Recorded expense entries
+              </p>
+            </div>
+            <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
+              <ArrowDownRight className="h-3.5 w-3.5 text-[#B26552]" />
+              Total ledger outflows
+            </div>
+          </article>
+
           <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
             <div className="flex items-start justify-between gap-3">
               <span className="text-sm font-semibold text-[#232E32]/85">
@@ -425,7 +477,6 @@ function FintechDashboardPage() {
             </div>
           </article>
 
-          {/* KPI 3: Pending Dues */}
           <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
             <div className="flex items-start justify-between gap-3">
               <span className="text-sm font-semibold text-[#232E32]/85">
@@ -459,62 +510,6 @@ function FintechDashboardPage() {
               <span className="text-xs text-[#232E32]/55">
                 Avg settlement 1.8 days
               </span>
-            </div>
-          </article>
-
-          {/* KPI 4: Total Expenses */}
-          <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
-            <div className="flex items-start justify-between gap-3">
-              <span className="text-sm font-semibold text-[#232E32]/85">
-                Total Expenses
-              </span>
-              <a
-                href="#ledger-section"
-                aria-label="View expense entries in the ledger"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#B26552] hover:text-[#B26552]"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-              </a>
-            </div>
-            <div className="mt-4">
-              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {formatCompactCurrency(kpiSummary.totalExpenses)}
-              </p>
-              <p className="mt-0.5 text-xs text-[#232E32]/55">
-                Recorded expense entries
-              </p>
-            </div>
-            <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
-              <ArrowDownRight className="h-3.5 w-3.5 text-[#B26552]" />
-              Total ledger outflows
-            </div>
-          </article>
-
-          {/* KPI 5: Total Sales */}
-          <article className="flex flex-col justify-between rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] transition-transform hover:-translate-y-0.5">
-            <div className="flex items-start justify-between gap-3">
-              <span className="text-sm font-semibold text-[#232E32]/85">
-                Total Sales
-              </span>
-              <a
-                href="#ledger-section"
-                aria-label="View sales entries in the ledger"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#232E32]/12 bg-white text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-              </a>
-            </div>
-            <div className="mt-4">
-              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {formatCompactCurrency(kpiSummary.totalSales)}
-              </p>
-              <p className="mt-0.5 text-xs text-[#232E32]/55">
-                Software, VPS, and IP sales
-              </p>
-            </div>
-            <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
-              <TrendingUp className="h-3.5 w-3.5 text-[#1B47DB]" />
-              Total product inflows
             </div>
           </article>
         </section>

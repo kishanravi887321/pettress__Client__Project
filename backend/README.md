@@ -40,3 +40,9 @@ an access token plus an HttpOnly refresh cookie. `POST /api/v1/auth/refresh`
 rotates the refresh token; `POST /api/v1/auth/logout` revokes the refresh
 session. Rate limiting uses in-memory storage by default; configure a shared
 store before deploying multiple backend instances.
+
+Agent data is available through `GET` and `POST /api/v1/agents`, and
+`PUT`/`DELETE /api/v1/agents/:agentId`. These routes require the access token
+returned by Google sign-in or refresh. The API scopes every query and write to
+the normalized email claim in that verified token; clients must not send an
+owner email.

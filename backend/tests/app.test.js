@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import app from '../app.js';
+import { Agent } from '../models/agent.model.js';
+import { generateTokenPair } from '../services/token.service.js';
 
 let server;
 let baseUrl;
@@ -75,6 +77,50 @@ test('Google sign-in rejects requests without a credential', async () => {
 
   assert.equal(response.status, 400);
   assert.equal(body.error.message, 'Google credential is required.');
+});
+
+test('agent data endpoints require a bearer access token', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/agents`);
+  const body = await response.json();
+
+  assert.equal(response.status, 401);
+  assert.equal(body.error.message, 'A valid access token is required.');
+});
+
+test('agent list is scoped to the email in the verified access token', async () => {
+  const originalFind = Agent.find;
+  let query;
+  Agent.find = (filter) => {
+    query = filter;
+    return {
+      sort() {
+        return this;
+      },
+      select() {
+        return this;
+      },
+      async lean() {
+        return [];
+      },
+    };
+  };
+
+  try {
+    const tokenPair = await generateTokenPair({
+      _id: 'test-user-id',
+      email: 'account@example.com',
+    });
+    const response = await fetch(`${baseUrl}/api/v1/agents`, {
+      headers: { authorization: `Bearer ${tokenPair.accessToken}` },
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(body.data.agents, []);
+    assert.deepEqual(query, { ownerEmail: 'account@example.com' });
+  } finally {
+    Agent.find = originalFind;
+  }
 });
 
 test('refresh endpoint requires the HttpOnly refresh cookie', async () => {

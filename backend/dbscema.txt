@@ -14,11 +14,19 @@ own string `id` values.
 
 1. agents collection
 --------------------
+Implemented by backend/models/agent.model.js. Journey records are embedded
+subdocuments with their own frontend string `id` and no separate MongoDB `_id`.
+
 Agent document:
   _id: ObjectId
+  ownerEmail: String, required, trimmed, lowercased, indexed
   name: String, required
   phone: String, required
   records: JourneyRecord[], defaults to []
+
+Every agent document is scoped to the authenticated user's email. The API
+derives ownerEmail from the verified access token and never accepts it from
+the request body.
 
 JourneyRecord (embedded in Agent.records):
   id: String, required
@@ -51,10 +59,14 @@ JourneyRecord (embedded in Agent.records):
 
 2. expenses collection
 ----------------------
+Implemented by backend/models/expense.model.js. Every document is scoped to
+the normalized, indexed ownerEmail of the authenticated account.
+
 Expense documents are discriminated by `category`.
 
 Common fields:
   _id: ObjectId
+  ownerEmail: String, required, trimmed, lowercased, indexed
   category: String, required, one of "software", "vps", "ip"
   totalAmount: Number, required, > 0
   paidAmount: Number, required, >= 0
@@ -71,10 +83,14 @@ Infrastructure expense (category = "vps" or "ip"):
 
 3. sales collection
 -------------------
+Implemented by backend/models/sale.model.js. Every document is scoped to the
+normalized, indexed ownerEmail of the authenticated account.
+
 Sale documents are discriminated by `category`.
 
 Common fields:
   _id: ObjectId
+  ownerEmail: String, required, trimmed, lowercased, indexed
   category: String, required, one of "software", "vps", "ip"
   customerName: String, required
   customerPhone: String, required
@@ -115,10 +131,21 @@ User documents:
   createdAt: Date, defaults to the creation time and is immutable
   profileUrl: String, optional, defaults to null
 
+6. refresh_sessions collection
+-----------------------------
+Refresh sessions rotate refresh tokens and can be revoked at sign-out:
+  _id: ObjectId
+  userId: ObjectId, required, references users
+  tokenIdHash: String, required, unique, SHA-256 hash of the token ID
+  expiresAt: Date, required, TTL index
+
 
 Frontend-only data and derived values
 -------------------------------------
-- Agent, expense, and sale data currently persist in browser localStorage.
+- Agent and journey data are stored through the authenticated API in MongoDB.
+- Existing browser-local agent data is not automatically imported because it
+  has no account ownership marker.
+- Expense and sale data currently persist in browser localStorage.
 - File metadata and binary content currently persist in browser IndexedDB.
 - Dashboard totals are derived from transaction data; they are not separate
   frontend models or collections.

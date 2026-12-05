@@ -196,7 +196,7 @@ function migrateLegacyRecord(record: LegacyAgentRecord): AgentRecord {
 
   return {
     ...record,
-    quota: 'General (Opening)',
+    quota: demoRecord?.quota ?? 'General (Opening)',
     farePrice: demoRecord?.farePrice ?? 0,
     totalAmount: demoRecord?.totalAmount ?? 0,
     paymentReceived: demoRecord?.paymentReceived ?? 0,
@@ -209,7 +209,11 @@ function migrateLegacyRecord(record: LegacyAgentRecord): AgentRecord {
 }
 
 function migrateRecordWithoutQuota(record: AgentRecordWithoutQuota): AgentRecord {
-  return { ...record, quota: 'General (Opening)' }
+  const demoQuota = demoAgents
+    .flatMap((agent) => agent.records)
+    .find((sample) => sample.id === record.id)?.quota
+
+  return { ...record, quota: demoQuota ?? 'General (Opening)' }
 }
 
 export function loadAgents(): Agent[] {

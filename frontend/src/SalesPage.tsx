@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import AgentHeader from './AgentHeader'
+import { formatDate, getDateAfter30Days } from './dates'
 import './AgentsPage.css'
 import { loadSales, saveSales, type SaleCategory, type SaleEntry, type SaleStatus } from './sales'
 
@@ -36,13 +37,6 @@ function getLocalDateValue() {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-function formatSaleDate(value: string) {
-  const date = new Date(`${value}T12:00:00`)
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
 function SalesPage() {
   const { category: categoryParam } = useParams()
   const category = isSaleCategory(categoryParam) ? categoryParam : null
@@ -69,6 +63,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
   const [notice, setNotice] = useState('')
 
   const categoryInfo = salesCategories[category]
+  const endDate = getDateAfter30Days(date)
   const categorySales = sales
     .filter((sale) => sale.category === category)
     .sort((left, right) => right.date.localeCompare(left.date))
@@ -258,6 +253,10 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
+                      <label htmlFor="saleEndDate">End date (auto)</label>
+                      <input id="saleEndDate" readOnly type="date" value={endDate} />
+                    </div>
+                    <div className="record-input-field">
                       <label htmlFor="saleTotalAmount">Total amount (₹)</label>
                       <input
                         id="saleTotalAmount"
@@ -318,6 +317,10 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       />
                     </div>
                     <div className="record-input-field">
+                      <label htmlFor="saleEndDate">End date (auto)</label>
+                      <input id="saleEndDate" readOnly type="date" value={endDate} />
+                    </div>
+                    <div className="record-input-field">
                       <label htmlFor="saleTotalAmount">Total amount (₹)</label>
                       <input
                         id="saleTotalAmount"
@@ -375,45 +378,51 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
 
           {categorySales.length > 0 ? (
             <ul aria-label={`${categoryInfo.title} entries`} className="expense-entry-list">
-              {categorySales.map((sale) => (
-                <li className="expense-entry" key={sale.id}>
-                  <div className="expense-entry-heading">
-                    <div className="sale-customer-info">
-                      <strong>{sale.customerName}</strong>
-                      <a href={`tel:${sale.customerPhone.replace(/[^\d+]/g, '')}`}>{sale.customerPhone}</a>
-                    </div>
-                    <div className="sale-item-info">
-                      <strong>{sale.category === 'software' ? sale.name : sale.series}</strong>
-                      <time dateTime={sale.date}>{formatSaleDate(sale.date)}</time>
-                    </div>
-                  </div>
-                  <dl className="expense-entry-values">
-                    <div>
-                      <dt>Total amount</dt>
-                      <dd>{currencyFormatter.format(sale.totalAmount)}</dd>
-                    </div>
-                    <div>
-                      <dt>Paid amount</dt>
-                      <dd>{currencyFormatter.format(sale.paidAmount)}</dd>
-                    </div>
-                    {sale.category === 'software' ? (
-                      <div>
-                        <dt>Dues</dt>
-                        <dd>{currencyFormatter.format(sale.dues)}</dd>
+              {categorySales.map((sale) => {
+                const saleEndDate = getDateAfter30Days(sale.date)
+                return (
+                  <li className="expense-entry" key={sale.id}>
+                    <div className="expense-entry-heading">
+                      <div className="sale-customer-info">
+                        <strong>{sale.customerName}</strong>
+                        <a href={`tel:${sale.customerPhone.replace(/[^\d+]/g, '')}`}>{sale.customerPhone}</a>
                       </div>
-                    ) : (
-                      <div>
-                        <dt>Status</dt>
-                        <dd>
-                          <span className={`expense-status ${sale.status}`}>
-                            {sale.status === 'paid' ? 'Paid' : 'Remaining'}
-                          </span>
-                        </dd>
+                      <div className="sale-item-info">
+                        <strong>{sale.category === 'software' ? sale.name : sale.series}</strong>
+                        <div className="expense-entry-date-range">
+                          <time dateTime={sale.date}>Start: {formatDate(sale.date)}</time>
+                          <time dateTime={saleEndDate}>End: {formatDate(saleEndDate)}</time>
+                        </div>
                       </div>
-                    )}
-                  </dl>
-                </li>
-              ))}
+                    </div>
+                    <dl className="expense-entry-values">
+                      <div>
+                        <dt>Total amount</dt>
+                        <dd>{currencyFormatter.format(sale.totalAmount)}</dd>
+                      </div>
+                      <div>
+                        <dt>Paid amount</dt>
+                        <dd>{currencyFormatter.format(sale.paidAmount)}</dd>
+                      </div>
+                      {sale.category === 'software' ? (
+                        <div>
+                          <dt>Dues</dt>
+                          <dd>{currencyFormatter.format(sale.dues)}</dd>
+                        </div>
+                      ) : (
+                        <div>
+                          <dt>Status</dt>
+                          <dd>
+                            <span className={`expense-status ${sale.status}`}>
+                              {sale.status === 'paid' ? 'Paid' : 'Remaining'}
+                            </span>
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </li>
+                )
+              })}
             </ul>
           ) : (
             <div className="agent-records-empty">

@@ -1,16 +1,16 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { Phone, Plus, Receipt, X } from 'lucide-react'
 import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
 import {
-  loadSales,
-  saveSales,
+  type NewSaleEntry,
   type SaleCategory,
   type SaleEntry,
   type SaleStatus,
 } from './sales'
+import { createSale, listSales } from './services/commerce.api'
 
 const salesCategories: Record<
   SaleCategory,
@@ -59,7 +59,9 @@ function SalesPage() {
 }
 
 function SaleCategoryPage({ category }: { category: SaleCategory }) {
-  const [sales, setSales] = useState<SaleEntry[]>(loadSales)
+  const [sales, setSales] = useState<SaleEntry[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [customerName, setCustomerName] = useState('')
@@ -72,6 +74,30 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
   const [dues, setDues] = useState('')
   const [status, setStatus] = useState<SaleStatus>('remaining')
   const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    let isMounted = true
+    listSales()
+      .then((loadedSales) => {
+        if (isMounted) {
+          setSales(loadedSales)
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setNotice(error instanceof Error ? error.message : 'Unable to load sales.')
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   const categoryInfo = salesCategories[category]
   const endDate = getDateAfter30Days(date)
@@ -103,7 +129,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
     setNotice('')
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const trimmedCustomerName = customerName.trim()
@@ -129,7 +155,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
       return
     }
 
-    let nextSale: SaleEntry
+    let nextSale: NewSaleEntry
     if (category === 'software') {
       const trimmedName = name.trim()
       const numericDues = Number(dues)
@@ -143,7 +169,6 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
       }
 
       nextSale = {
-        id: crypto.randomUUID(),
         category,
         customerName: trimmedCustomerName,
         customerPhone: trimmedCustomerPhone,
@@ -161,7 +186,6 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
       }
 
       nextSale = {
-        id: crypto.randomUUID(),
         category,
         customerName: trimmedCustomerName,
         customerPhone: trimmedCustomerPhone,
@@ -173,18 +197,16 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
       }
     }
 
-    const nextSales = [nextSale, ...sales]
+    setIsSaving(true)
     try {
-      saveSales(nextSales)
-    } catch {
-      setNotice(
-        'Unable to save this sale in your browser. Check your storage settings and try again.',
-      )
-      return
+      const savedSale = await createSale(nextSale)
+      setSales((currentSales) => [savedSale, ...currentSales])
+      closeForm()
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Unable to save this sale.')
+    } finally {
+      setIsSaving(false)
     }
-
-    setSales(nextSales)
-    closeForm()
   }
 
   return (
@@ -520,15 +542,30 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                 </button>
                 <button
                   type="submit"
+                  disabled={isSaving}
                   className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
                 >
-                  Save sale
+                  {isSaving ? 'Saving...' : 'Save sale'}
                 </button>
               </div>
             </form>
           )}
 
-          {categorySales.length > 0 ? (
+          {!isFormOpen && notice && (
+            <p
+              aria-live="polite"
+              role="alert"
+              className="mt-4 rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]"
+            >
+              {notice}
+            </p>
+          )}
+
+          {isLoading ? (
+            <p className="mt-6 py-10 text-center text-sm text-[#232E32]/60">
+              Loading sales...
+            </p>
+          ) : categorySales.length > 0 ? (
             <ul className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {categorySales.map((sale) => {
                 const saleEndDate = getDateAfter30Days(sale.date)
@@ -615,7 +652,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
             </div>
           )}
           <p className="mt-4 text-xs text-[#232E32]/45">
-            Sales are saved in this browser and automatically reflected in the dashboard overview.
+            Sales are saved to your account and reflected in the dashboard overview.
           </p>
         </section>
       </div>

@@ -1,16 +1,16 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { Plus, Wallet, X } from 'lucide-react'
 import AppShell from './components/AppShell'
 import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
 import {
-  loadExpenses,
-  saveExpenses,
+  type NewExpenseEntry,
   type ExpenseCategory,
   type ExpenseEntry,
   type ExpenseStatus,
 } from './expenses'
+import { createExpense, listExpenses } from './services/commerce.api'
 
 const expenseCategories: Record<
   ExpenseCategory,
@@ -60,7 +60,9 @@ function ExpensesPage() {
 }
 
 function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
-  const [expenses, setExpenses] = useState<ExpenseEntry[]>(loadExpenses)
+  const [expenses, setExpenses] = useState<ExpenseEntry[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [date, setDate] = useState(getLocalDateValue)
@@ -71,6 +73,30 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const [dues, setDues] = useState('')
   const [status, setStatus] = useState<ExpenseStatus>('remaining')
   const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    let isMounted = true
+    listExpenses()
+      .then((loadedExpenses) => {
+        if (isMounted) {
+          setExpenses(loadedExpenses)
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setNotice(error instanceof Error ? error.message : 'Unable to load expenses.')
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   const categoryInfo = expenseCategories[category]
   const endDate = getDateAfter30Days(date)
@@ -100,7 +126,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
     setNotice('')
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const numericTotal = Number(totalAmount)
@@ -114,7 +140,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
       return
     }
 
-    let nextExpense: ExpenseEntry
+    let nextExpense: NewExpenseEntry
     if (category === 'software') {
       const trimmedName = name.trim()
       const numericDues = Number(dues)
@@ -128,7 +154,6 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
       }
 
       nextExpense = {
-        id: crypto.randomUUID(),
         category,
         date,
         name: trimmedName,
@@ -144,7 +169,6 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
       }
 
       nextExpense = {
-        id: crypto.randomUUID(),
         category,
         series: trimmedSeries,
         date,
@@ -153,19 +177,16 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
         status,
       }
     }
-    const nextExpenses = [nextExpense, ...expenses]
-
+    setIsSaving(true)
     try {
-      saveExpenses(nextExpenses)
-    } catch {
-      setNotice(
-        'Unable to save this expense in your browser. Check your storage settings and try again.',
-      )
-      return
+      const savedExpense = await createExpense(nextExpense)
+      setExpenses((currentExpenses) => [savedExpense, ...currentExpenses])
+      closeForm()
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Unable to save this expense.')
+    } finally {
+      setIsSaving(false)
     }
-
-    setExpenses(nextExpenses)
-    closeForm()
   }
 
   return (
@@ -460,15 +481,30 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                 </button>
                 <button
                   type="submit"
+                  disabled={isSaving}
                   className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
                 >
-                  Save expense
+                  {isSaving ? 'Saving...' : 'Save expense'}
                 </button>
               </div>
             </form>
           )}
 
-          {categoryExpenses.length > 0 ? (
+          {!isFormOpen && notice && (
+            <p
+              aria-live="polite"
+              role="alert"
+              className="mt-4 rounded-xl bg-[#B26552]/12 px-3 py-2 text-xs font-medium text-[#B26552]"
+            >
+              {notice}
+            </p>
+          )}
+
+          {isLoading ? (
+            <p className="mt-6 py-10 text-center text-sm text-[#232E32]/60">
+              Loading expenses...
+            </p>
+          ) : categoryExpenses.length > 0 ? (
             <ul className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {categoryExpenses.map((expense) => {
                 const expenseEndDate = getDateAfter30Days(expense.date)
@@ -540,7 +576,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
             </div>
           )}
           <p className="mt-4 text-xs text-[#232E32]/45">
-            Expenses are saved in this browser and automatically reflected in the dashboard overview.
+            Expenses are saved to your account and reflected in the dashboard overview.
           </p>
         </section>
       </div>

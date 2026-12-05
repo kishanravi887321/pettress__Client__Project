@@ -28,6 +28,7 @@ test('health endpoint returns service status', async () => {
 
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+  assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
   assert.equal(response.headers.get('x-powered-by'), null);
   assert.equal(body.data.status, 'ok');
   assert.equal(typeof body.data.timestamp, 'string');
@@ -74,4 +75,26 @@ test('Google sign-in rejects requests without a credential', async () => {
 
   assert.equal(response.status, 400);
   assert.equal(body.error.message, 'Google credential is required.');
+});
+
+test('refresh endpoint requires the HttpOnly refresh cookie', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+    method: 'POST',
+    headers: { origin: 'http://localhost:5173' },
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 401);
+  assert.equal(body.error.message, 'Refresh token is required.');
+});
+
+test('logout clears the refresh cookie when no session exists', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/auth/logout`, {
+    method: 'POST',
+    headers: { origin: 'http://localhost:5173' },
+  });
+
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get('set-cookie'), /HttpOnly/i);
+  assert.match(response.headers.get('set-cookie'), /Path=\/api\/v1\/auth/i);
 });

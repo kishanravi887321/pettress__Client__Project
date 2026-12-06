@@ -39,7 +39,7 @@ Set these environment variables in the backend Vercel project:
 | `NODE_ENV` | `production` |
 | `MONGODB_URI` | MongoDB Atlas connection URI for the production cluster |
 | `DATABASE_NAME` | The production database name |
-| `CORS_ORIGIN` | The exact deployed frontend origin, e.g. `https://your-frontend.vercel.app` |
+| `CORS_ORIGIN` | Additional exact frontend origins, comma-separated if needed |
 | `TRUST_PROXY_HOPS` | `1` when Vercel is the single trusted proxy in front of the function |
 | `GOOGLE_CLIENT_ID` | The Google OAuth web client ID used by the frontend |
 | `ACCESS_TOKEN_SECRET` | A random secret of at least 32 bytes |
@@ -47,28 +47,25 @@ Set these environment variables in the backend Vercel project:
 | `ACCESS_TOKEN_EXPIRATION` | Access lifetime, e.g. `15m` |
 | `REFRESH_TOKEN_EXPIRATION` | Refresh lifetime longer than access, e.g. `7d` |
 
-`CORS_ORIGIN` accepts comma-separated exact origins. Add any preview or custom
-frontend origins that need to call the API; credentialed CORS is enabled for
-the secure, HttpOnly refresh cookie. Allow the deployed backend to reach the
-MongoDB cluster using the database provider's supported network access rules.
+The backend allows `https://frontend-alpha-nine-1o117d4rt4.vercel.app` and any
+additional exact origins listed in `CORS_ORIGIN`, which accepts comma-separated
+values. Credentialed CORS is enabled for the secure, HttpOnly refresh cookie.
+Allow the deployed backend to reach the MongoDB cluster using the database
+provider's supported network access rules.
 The Express app connects to MongoDB on request and reuses the connection while
 the serverless instance remains warm. `PORT` is only used by the local HTTP
 server and does not need to be set on Vercel.
 
-Set these environment variables in the frontend Vercel project:
-
-| Variable | Production value |
-| --- | --- |
-| `VITE_GOOGLE_CLIENT_ID` | The same Google OAuth web client ID |
-| `VITE_API_BASE_URL` | The deployed backend URL ending in `/api/v1` |
-
-Add the frontend's local and deployed origins to the Google OAuth client's
-authorized JavaScript origins.
+The frontend API base URL is selected in `frontend/src/services/auth.api.ts`:
+Vite development builds use `http://localhost:5000/api/v1`, and production
+builds use `https://backend-ten-sand-42.vercel.app/api/v1`. The Google OAuth web
+client ID is configured in `frontend/src/LoginPage.tsx`. Redeploy the frontend
+after changing either production value. Add the frontend's local and deployed
+origins to the Google OAuth client's authorized JavaScript origins.
 
 ## Current application scope
 
 Google sign-in verifies the credential and upserts the user in MongoDB.
 Agent journeys, sales, and expenses are also stored in MongoDB and scoped to
-the verified account email. The frontend calls the deployed API using
-`VITE_API_BASE_URL`; no production record data should be stored only in browser
-`localStorage`.
+the verified account email. The frontend calls the configured deployed API;
+no production record data should be stored only in browser `localStorage`.

@@ -1,6 +1,6 @@
-const apiBaseUrl = (
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000/api/v1'
-).replace(/\/+$/, '')
+const apiBaseUrl = import.meta.env.DEV
+  ? 'http://localhost:5000/api/v1'
+  : 'https://backend-ten-sand-42.vercel.app/api/v1'
 
 export type GoogleUser = {
   email: string

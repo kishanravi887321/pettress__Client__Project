@@ -3,10 +3,14 @@ import 'dotenv/config';
 const nodeEnv = process.env.NODE_ENV ?? 'development';
 const port = Number(process.env.PORT ?? 5000);
 const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
-const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
+const configuredCorsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
+const corsOrigins = [...new Set([
+  ...configuredCorsOrigins,
+  'https://frontend-alpha-nine-1o117d4rt4.vercel.app',
+])];
 
 const mongodbUri = process.env.MONGODB_URI;
 const databaseName = process.env.DATABASE_NAME;

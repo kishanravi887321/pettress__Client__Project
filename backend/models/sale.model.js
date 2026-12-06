@@ -32,10 +32,21 @@ const saleSchema = new mongoose.Schema({
       message: 'Customer phone number must contain 7 to 15 digits.',
     },
   },
-  totalAmount: {
+  actualAmount: {
     type: Number,
     required: true,
     min: 0.01,
+  },
+  totalAmount: {
+    type: Number,
+    min: 0.01,
+  },
+  costAmount: {
+    type: Number,
+    min: 0,
+  },
+  profit: {
+    type: Number,
   },
   paidAmount: {
     type: Number,
@@ -81,6 +92,12 @@ const saleSchema = new mongoose.Schema({
   collection: 'sales',
   strict: 'throw',
   versionKey: false,
+});
+
+saleSchema.pre('validate', function useLegacyAmountField() {
+  if (this.actualAmount === undefined && this.totalAmount !== undefined) {
+    this.actualAmount = this.totalAmount;
+  }
 });
 
 saleSchema.pre('validate', function rejectFieldsFromOtherCategories() {

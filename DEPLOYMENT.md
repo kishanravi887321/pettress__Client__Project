@@ -47,7 +47,8 @@ Set these environment variables in the backend Vercel project:
 | `ACCESS_TOKEN_EXPIRATION` | Access lifetime, e.g. `15m` |
 | `REFRESH_TOKEN_EXPIRATION` | Refresh lifetime longer than access, e.g. `7d` |
 
-The backend allows `https://frontend-alpha-nine-1o117d4rt4.vercel.app` and any
+The backend allows `https://frontend-alpha-nine-1o117d4rt4.vercel.app`,
+`https://www.hisabpro.online`, `https://ticket-theta-neon.vercel.app`, and any
 additional exact origins listed in `CORS_ORIGIN`, which accepts comma-separated
 values. Credentialed CORS is enabled for the secure, HttpOnly refresh cookie.
 Allow the deployed backend to reach the MongoDB cluster using the database

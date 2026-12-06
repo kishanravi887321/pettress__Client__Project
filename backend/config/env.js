@@ -10,6 +10,8 @@ const configuredCorsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173
 const corsOrigins = [...new Set([
   ...configuredCorsOrigins,
   'https://frontend-alpha-nine-1o117d4rt4.vercel.app',
+  'https://www.hisabpro.online',
+  'https://ticket-theta-neon.vercel.app',
 ])];
 
 const mongodbUri = process.env.MONGODB_URI;

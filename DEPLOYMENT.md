@@ -69,3 +69,13 @@ Google sign-in verifies the credential and upserts the user in MongoDB.
 Agent journeys, sales, and expenses are also stored in MongoDB and scoped to
 the verified account email. The frontend calls the configured deployed API;
 no production record data should be stored only in browser `localStorage`.
+
+Sales store the customer-facing `actualAmount`, per-sale `costAmount`, and
+`paidAmount`. Dues are calculated as cost amount minus paid amount, and sale
+profit is calculated as paid amount minus actual amount only when paid amount
+equals cost amount; otherwise, profit remains pending.
+Historical sales without a recorded cost remain excluded from sale profit until
+their cost is entered. Record per-sale costs only once; if the same costs are
+also entered as expenses, the dashboard's net profit will deduct them twice.
+The dashboard's product contribution to Total Revenue uses summed sale costs,
+while the Total Sales figure continues to use customer actual amounts.

@@ -6,7 +6,7 @@ import { loginUpdateByGoogle } from './services/auth.api'
 
 const currentYear = new Date().getFullYear()
 const userEmailKey = 'train-info-user-email'
-const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
+const googleClientId = '1003635529886-oilf2evc8i0mlu0cr4hieke4se4booe9.apps.googleusercontent.com'
 
 function LoginPage() {
   const [notice, setNotice] = useState('')

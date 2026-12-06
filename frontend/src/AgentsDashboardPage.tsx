@@ -410,7 +410,7 @@ function AgentsDashboardPage() {
                                         </p>
                                       </div>
                                       <span className="text-xs font-medium text-[#232E32]/60">
-                                        {formatDate(record.journeyDate)}
+                                        {formatDate(record.bookingDate)}
                                       </span>
                                     </div>
                                     <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-[#232E32]/8 pt-3 text-xs sm:grid-cols-3">

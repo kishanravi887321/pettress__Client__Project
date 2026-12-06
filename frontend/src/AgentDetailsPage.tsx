@@ -87,7 +87,7 @@ function getLocalDateValue() {
 
 function createEmptyRecordForm(): RecordForm {
   return {
-    journeyDate: getLocalDateValue(),
+    bookingDate: getLocalDateValue(),
     pnr: '',
     from: '',
     to: '',
@@ -216,7 +216,7 @@ function AgentDetailsPage() {
   function editRecord(record: AgentRecord) {
     setEditingRecordId(record.id)
     setRecordForm({
-      journeyDate: record.journeyDate,
+      bookingDate: record.bookingDate,
       pnr: record.pnr,
       from: record.from,
       to: record.to,
@@ -285,7 +285,7 @@ function AgentDetailsPage() {
 
     const nextRecord: AgentRecord = {
       id: editingRecordId ?? crypto.randomUUID(),
-      journeyDate: recordForm.journeyDate,
+      bookingDate: recordForm.bookingDate,
       pnr: recordForm.pnr.trim(),
       from,
       to,
@@ -438,10 +438,10 @@ function AgentDetailsPage() {
 
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                     <DateField
-                      id="recordJourneyDate"
-                      label="Journey date (DD/MM/YY)"
-                      onChange={(value) => updateRecordForm('journeyDate', value)}
-                      value={recordForm.journeyDate}
+                      id="recordBookingDate"
+                      label="Booking date (DD/MM/YY)"
+                      onChange={(value) => updateRecordForm('bookingDate', value)}
+                      value={recordForm.bookingDate}
                     />
                     <div className="flex flex-col gap-1.5">
                       <label
@@ -742,10 +742,10 @@ function AgentDetailsPage() {
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2 text-xs">
                                   <time
-                                    dateTime={record.journeyDate}
+                                    dateTime={record.bookingDate}
                                     className="rounded-full bg-[#EBEBEC]/75 px-2.5 py-1 font-medium text-[#232E32]/70"
                                   >
-                                    {formatDate(record.journeyDate)}
+                                    {formatDate(record.bookingDate)}
                                   </time>
                                   <span className="rounded-full bg-[#C6C3D7]/40 px-2.5 py-1 font-semibold text-[#232E32]">
                                     {record.quota}

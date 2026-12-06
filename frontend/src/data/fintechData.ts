@@ -416,7 +416,7 @@ export function buildCombinedTransactions(
         subtitle: `${rec.quota} · ${rec.from} → ${rec.to}`,
         category: 'rail',
         type: 'inflow',
-        date: rec.journeyDate,
+        date: rec.bookingDate,
         amount: rec.totalAmount,
         paidAmount: rec.paymentReceived,
         dues: rec.remainingDues,

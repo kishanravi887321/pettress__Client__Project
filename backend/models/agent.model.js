@@ -6,9 +6,13 @@ const journeyRecordSchema = new mongoose.Schema({
     required: true,
     trim: true,
   },
-  journeyDate: {
+  bookingDate: {
     type: String,
     required: true,
+    match: /^\d{4}-\d{2}-\d{2}$/,
+  },
+  journeyDate: {
+    type: String,
     match: /^\d{4}-\d{2}-\d{2}$/,
   },
   pnr: {
@@ -79,6 +83,15 @@ const journeyRecordSchema = new mongoose.Schema({
   _id: false,
   strict: 'throw',
   versionKey: false,
+});
+
+journeyRecordSchema.pre('validate', function migrateLegacyJourneyDate() {
+  if (this.bookingDate === undefined && this.journeyDate !== undefined) {
+    this.bookingDate = this.journeyDate;
+  }
+  if (this.bookingDate !== undefined) {
+    this.journeyDate = undefined;
+  }
 });
 
 const agentSchema = new mongoose.Schema({

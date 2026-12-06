@@ -4,7 +4,7 @@ export type JourneyQuota = 'Tatkal' | 'Premium Tatkal' | 'General (Opening)' | '
 
 export type AgentRecord = {
   id: string
-  journeyDate: string
+  bookingDate: string
   pnr: string
   from: string
   to: string

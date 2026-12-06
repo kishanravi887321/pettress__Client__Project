@@ -17,7 +17,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isAgentRecord(value: unknown): value is AgentRecord {
   return isRecord(value)
     && typeof value.id === 'string'
-    && typeof value.journeyDate === 'string'
+    && typeof value.bookingDate === 'string'
     && typeof value.pnr === 'string'
     && typeof value.from === 'string'
     && typeof value.to === 'string'

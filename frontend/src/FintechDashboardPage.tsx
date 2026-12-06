@@ -281,7 +281,12 @@ function FintechDashboardPage() {
 
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    return periodTransactions
+    const transactionsForStatus = statusFilter === 'remaining'
+      ? allTransactions.filter((transaction) =>
+        channel === 'all' || transaction.category === channel,
+      )
+      : periodTransactions
+    return transactionsForStatus
       .filter((txn) => {
         if (statusFilter !== 'all' && txn.status !== statusFilter) return false
         if (methodFilter !== 'all' && txn.method !== methodFilter) return false
@@ -301,6 +306,8 @@ function FintechDashboardPage() {
       })
   }, [
     periodTransactions,
+    allTransactions,
+    channel,
     statusFilter,
     methodFilter,
     searchQuery,
@@ -319,6 +326,10 @@ function FintechDashboardPage() {
   const kpiSummary = useMemo(() => {
     const railTransactions = periodTransactions
       .filter((transaction) => transaction.category === 'rail')
+    const outstandingTransactions = allTransactions.filter((transaction) =>
+      (channel === 'all' || transaction.category === channel)
+      && transaction.dues > 0,
+    )
     const railRevenue = railTransactions
       .filter((transaction) => transaction.type === 'inflow')
       .reduce((sum, transaction) => sum + transaction.amount, 0)
@@ -328,9 +339,8 @@ function FintechDashboardPage() {
     const totalExpenses = expensesSummary.totalAmount
     const totalSales = salesSummary.totalAmount
     const netProfit = paidRailProfit + salesSummary.totalProfit - totalExpenses
-    const railDues = railTransactions
+    const pendingDues = outstandingTransactions
       .reduce((sum, transaction) => sum + transaction.dues, 0)
-    const pendingDues = railDues + salesSummary.totalDues + expensesSummary.totalDues
 
     return {
       grossRevenue,
@@ -338,11 +348,9 @@ function FintechDashboardPage() {
       pendingDues,
       totalExpenses,
       totalSales,
-      dueCount: railTransactions.filter((transaction) => transaction.dues > 0).length
-        + salesSummary.dueRecords
-        + expensesSummary.dueRecords,
+      dueCount: outstandingTransactions.length,
     }
-  }, [periodTransactions, salesSummary, expensesSummary])
+  }, [periodTransactions, allTransactions, channel, salesSummary, expensesSummary])
 
   const isFinancialSummaryLoading = isLiveDataLoading || isCommerceSummaryLoading
   const quickSaleFinancials = calculateCommerceFinancials(
@@ -792,7 +800,7 @@ function FintechDashboardPage() {
                   {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.pendingDues)}
                 </p>
                 <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                  {isFinancialSummaryLoading ? 'Loading records' : `${kpiSummary.dueCount} records with outstanding balances`}
+                  {isFinancialSummaryLoading ? 'Loading records' : `${kpiSummary.dueCount} outstanding records · all dates`}
                 </p>
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
@@ -813,7 +821,9 @@ function FintechDashboardPage() {
               </h2>
               <p className="text-xs text-[#232E32]/55">
                 Rail PNRs, software, VPS, and IP sales or expense records
-                {' '}({filteredTransactions.length} entries) · {timeframeRangeLabel}
+                {' '}({filteredTransactions.length} entries) · {statusFilter === 'remaining'
+                  ? 'Outstanding balances · all dates'
+                  : timeframeRangeLabel}
               </p>
             </div>
 

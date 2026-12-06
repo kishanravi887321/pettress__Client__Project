@@ -85,7 +85,7 @@ function toAgentResponse(agent) {
 function toJourneyRecordResponse(record) {
   return {
     id: record.id,
-    journeyDate: record.journeyDate,
+    bookingDate: record.bookingDate ?? record.journeyDate,
     pnr: record.pnr,
     from: record.from,
     to: record.to,
@@ -253,7 +253,13 @@ export async function listAgentRecords(ownerEmail, agentId, { page, quota }) {
         records: [
           { $unwind: '$records' },
           ...recordFilter,
-          { $sort: { 'records.journeyDate': -1, 'records.id': 1 } },
+          {
+            $sort: {
+              'records.bookingDate': -1,
+              'records.journeyDate': -1,
+              'records.id': 1,
+            },
+          },
           { $skip: (currentPage - 1) * journeyRecordsPageSize },
           { $limit: journeyRecordsPageSize },
           { $replaceRoot: { newRoot: '$records' } },

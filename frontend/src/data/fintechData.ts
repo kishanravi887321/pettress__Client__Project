@@ -75,7 +75,7 @@ export type FintechTransaction = {
 export const inrFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
-  maximumFractionDigits: 0,
+  maximumFractionDigits: 2,
 })
 
 export const inrDecimalFormatter = new Intl.NumberFormat('en-IN', {
@@ -89,17 +89,7 @@ export function formatCurrency(value: number): string {
 }
 
 export function formatCompactCurrency(value: number): string {
-  const abs = Math.abs(value)
-  if (abs >= 10000000) {
-    return `₹${(value / 10000000).toFixed(2)}Cr`
-  }
-  if (abs >= 100000) {
-    return `₹${(value / 100000).toFixed(2)}L`
-  }
-  if (abs >= 1000) {
-    return `₹${(value / 1000).toFixed(1)}K`
-  }
-  return `₹${Math.round(value)}`
+  return inrFormatter.format(value)
 }
 
 export const revenueBarsByTimeframe: Record<TimeframeKey, RevenueBarPoint[]> = {

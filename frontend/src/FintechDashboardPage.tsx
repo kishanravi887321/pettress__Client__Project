@@ -19,7 +19,6 @@ import type { ExpenseEntry } from './expenses'
 import { listAgents } from './services/agents.api'
 import {
   buildCombinedTransactions,
-  formatCompactCurrency,
   formatCurrency,
   type ChannelFilter,
   type FintechTransaction,
@@ -427,25 +426,25 @@ function FintechDashboardPage() {
     const nextEntry: NewSaleEntry =
       entryCategory === 'software'
         ? {
-            category: 'software' as const,
-            customerName: trimmedName,
-            customerPhone: trimmedPhone,
-            name: trimmedItem,
-            date: dateStr,
-            actualAmount,
-            costAmount,
-            paidAmount: paidNum,
-          }
+          category: 'software' as const,
+          customerName: trimmedName,
+          customerPhone: trimmedPhone,
+          name: trimmedItem,
+          date: dateStr,
+          actualAmount,
+          costAmount,
+          paidAmount: paidNum,
+        }
         : {
-            category: entryCategory,
-            customerName: trimmedName,
-            customerPhone: trimmedPhone,
-            series: trimmedItem,
-            date: dateStr,
-            actualAmount,
-            costAmount,
-            paidAmount: paidNum,
-          }
+          category: entryCategory,
+          customerName: trimmedName,
+          customerPhone: trimmedPhone,
+          series: trimmedItem,
+          date: dateStr,
+          actualAmount,
+          costAmount,
+          paidAmount: paidNum,
+        }
 
     setIsQuickSaving(true)
     try {
@@ -554,11 +553,10 @@ function FintechDashboardPage() {
                     setCurrentPage(1)
                     setCommerceSummaryLoadError('')
                   }}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
-                    channel === item.id
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${channel === item.id
                       ? 'bg-[#232E32] text-white shadow-sm'
                       : 'bg-[#EBEBEC]/75 text-[#232E32]/70 hover:bg-[#EBEBEC] hover:text-[#232E32]'
-                  }`}
+                    }`}
                 >
                   {item.label}
                 </button>
@@ -586,11 +584,10 @@ function FintechDashboardPage() {
                     setCurrentPage(1)
                     setCommerceSummaryLoadError('')
                   }}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-                    timeframe === tf
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${timeframe === tf
                       ? 'bg-white text-[#1B47DB] shadow-sm'
                       : 'text-[#232E32]/65 hover:text-[#232E32]'
-                  }`}
+                    }`}
                 >
                   {tf}
                 </button>
@@ -599,11 +596,10 @@ function FintechDashboardPage() {
                 type="button"
                 onClick={openCustomDateRange}
                 aria-pressed={customDateRange !== null || isCustomRangeOpen}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-                  customDateRange !== null || isCustomRangeOpen
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${customDateRange !== null || isCustomRangeOpen
                     ? 'bg-white text-[#1B47DB] shadow-sm'
                     : 'text-[#232E32]/65 hover:text-[#232E32]'
-                }`}
+                  }`}
               >
                 Custom
               </button>
@@ -676,14 +672,14 @@ function FintechDashboardPage() {
               </a>
             </div>
             <div className="mt-4">
-              <p className="text-3xl font-bold tracking-tight tabular-nums sm:text-[34px]">
-                {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.grossRevenue)}
-              </p>
-              <p className="mt-0.5 text-xs text-white/75 tabular-nums">
-                {isFinancialSummaryLoading
-                  ? 'Loading your account records'
-                  : 'Bookings and product costs'}
-              </p>
+                <p className="text-2xl font-bold tracking-tight tabular-nums sm:text-[26px] 2xl:text-[30px]">
+                  {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.grossRevenue)}
+                </p>
+                <p className="mt-0.5 text-xs text-white/75 tabular-nums">
+                  {isFinancialSummaryLoading
+                    ? 'Loading your account records'
+                    : 'Bookings and product costs'}
+                </p>
             </div>
             <div className="mt-4 flex items-center gap-2">
               <span className="text-xs text-white/75">Live records · selected period</span>
@@ -704,12 +700,12 @@ function FintechDashboardPage() {
               </a>
             </div>
             <div className="mt-4">
-              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.totalSales)}
-              </p>
-              <p className="mt-0.5 text-xs text-[#232E32]/55">
-                Software, VPS, and IP sales
-              </p>
+                <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
+                  {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.totalSales)}
+                </p>
+                <p className="mt-0.5 text-xs text-[#232E32]/55">
+                  Software, VPS, and IP sales
+                </p>
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
               <TrendingUp className="h-3.5 w-3.5 text-[#1B47DB]" />
@@ -731,12 +727,12 @@ function FintechDashboardPage() {
               </a>
             </div>
             <div className="mt-4">
-              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.totalExpenses)}
-              </p>
-              <p className="mt-0.5 text-xs text-[#232E32]/55">
-                Recorded expense entries
-              </p>
+                <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
+                  {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.totalExpenses)}
+                </p>
+                <p className="mt-0.5 text-xs text-[#232E32]/55">
+                  Recorded expense entries
+                </p>
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
               <ArrowDownRight className="h-3.5 w-3.5 text-[#B26552]" />
@@ -762,12 +758,12 @@ function FintechDashboardPage() {
               </a>
             </div>
             <div className="mt-4">
-              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.netProfit)}
-              </p>
-              <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                Paid rail and product profit − expenses
-              </p>
+                <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
+                  {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.netProfit)}
+                </p>
+                <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
+                  Paid rail and product profit − expenses
+                </p>
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
               Calculated from live records
@@ -792,12 +788,12 @@ function FintechDashboardPage() {
               </button>
             </div>
             <div className="mt-4">
-              <p className="text-3xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[34px]">
-                {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.pendingDues)}
-              </p>
-              <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                {isFinancialSummaryLoading ? 'Loading records' : `${kpiSummary.dueCount} records with outstanding balances`}
-              </p>
+                <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
+                  {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.pendingDues)}
+                </p>
+                <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
+                  {isFinancialSummaryLoading ? 'Loading records' : `${kpiSummary.dueCount} records with outstanding balances`}
+                </p>
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
               Bookings, sales, and expenses
@@ -838,11 +834,10 @@ function FintechDashboardPage() {
                       setStatusFilter(st.id)
                       setCurrentPage(1)
                     }}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-                      statusFilter === st.id
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${statusFilter === st.id
                         ? 'bg-white text-[#232E32] shadow-sm'
                         : 'text-[#232E32]/60 hover:text-[#232E32]'
-                    }`}
+                      }`}
                   >
                     {st.label}
                   </button>
@@ -921,11 +916,10 @@ function FintechDashboardPage() {
                       <td className="py-3.5 pr-4">
                         <div className="flex items-center gap-3">
                           <div
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                              txn.type === 'inflow'
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${txn.type === 'inflow'
                                 ? 'bg-[#1B47DB]/10 text-[#1B47DB]'
                                 : 'bg-[#B26552]/12 text-[#B26552]'
-                            }`}
+                              }`}
                           >
                             {txn.type === 'inflow' ? (
                               <ArrowDownRight className="h-4 w-4" />
@@ -948,9 +942,8 @@ function FintechDashboardPage() {
                       </td>
                       <td className="py-3.5 pr-4">
                         <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            categoryBadgeStyles[txn.category]
-                          }`}
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${categoryBadgeStyles[txn.category]
+                            }`}
                         >
                           {categoryLabels[txn.category]}
                         </span>
@@ -985,9 +978,8 @@ function FintechDashboardPage() {
                       </td>
                       <td className="py-3.5 text-right">
                         <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            statusBadgeStyles[txn.status]
-                          }`}
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusBadgeStyles[txn.status]
+                            }`}
                         >
                           {statusLabels[txn.status]}
                         </span>
@@ -1060,9 +1052,8 @@ function FintechDashboardPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span
-                  className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    categoryBadgeStyles[selectedTxn.category]
-                  }`}
+                  className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${categoryBadgeStyles[selectedTxn.category]
+                    }`}
                 >
                   {categoryLabels[selectedTxn.category]}
                 </span>
@@ -1141,9 +1132,8 @@ function FintechDashboardPage() {
               <div>
                 <p className="text-[#232E32]/55">Status</p>
                 <span
-                  className={`mt-1 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    statusBadgeStyles[selectedTxn.status]
-                  }`}
+                  className={`mt-1 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusBadgeStyles[selectedTxn.status]
+                    }`}
                 >
                   {statusLabels[selectedTxn.status]}
                 </span>
@@ -1205,11 +1195,10 @@ function FintechDashboardPage() {
                     key={cat}
                     type="button"
                     onClick={() => setEntryCategory(cat)}
-                    className={`rounded-xl py-2 text-xs font-semibold uppercase transition-all ${
-                      entryCategory === cat
+                    className={`rounded-xl py-2 text-xs font-semibold uppercase transition-all ${entryCategory === cat
                         ? 'bg-[#1B47DB] text-white'
                         : 'bg-[#EBEBEC]/75 text-[#232E32]/70 hover:bg-[#EBEBEC]'
-                    }`}
+                      }`}
                   >
                     {cat}
                   </button>

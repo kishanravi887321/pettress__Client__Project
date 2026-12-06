@@ -15,7 +15,6 @@ import { Wallet } from 'lucide-react'
 import {
   cashflowSeriesByTimeframe,
   customerGrowthData,
-  formatCompactCurrency,
   formatCurrency,
   paymentFunnelStages,
   paymentMethodSplit,
@@ -73,11 +72,10 @@ export function RevenueAnalyticsChart({
           {
             type: 'button',
             onClick: () => onChangeMetric?.('revenue'),
-            className: `rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-              barMetric === 'revenue'
+            className: `rounded-full px-3 py-1 text-xs font-semibold transition-all ${barMetric === 'revenue'
                 ? 'bg-[#1B47DB] text-white shadow-sm'
                 : 'text-[#232E32]/65 hover:text-[#232E32]'
-            }`,
+              }`,
           },
           'Revenue',
         ),
@@ -86,11 +84,10 @@ export function RevenueAnalyticsChart({
           {
             type: 'button',
             onClick: () => onChangeMetric?.('profit'),
-            className: `rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-              barMetric === 'profit'
+            className: `rounded-full px-3 py-1 text-xs font-semibold transition-all ${barMetric === 'profit'
                 ? 'bg-[#1B47DB] text-white shadow-sm'
                 : 'text-[#232E32]/65 hover:text-[#232E32]'
-            }`,
+              }`,
           },
           'Net Profit',
         ),
@@ -147,7 +144,7 @@ export function RevenueAnalyticsChart({
             axisLine: false,
             tickLine: false,
             tick: { fill: '#232E32', opacity: 0.45, fontSize: 11 },
-            tickFormatter: (v) => formatCompactCurrency(v),
+            tickFormatter: (v) => formatCurrency(v),
           }),
           h(Tooltip, {
             cursor: { fill: 'rgba(148, 181, 227, 0.12)', radius: 16 },
@@ -311,7 +308,7 @@ export function CashflowVelocityChart({ timeframe = '30D' }) {
             axisLine: false,
             tickLine: false,
             tick: { fill: '#232E32', opacity: 0.45, fontSize: 11 },
-            tickFormatter: (v) => `₹${v}K`,
+            tickFormatter: (v) => formatCurrency(v * 1000),
           }),
           h(Tooltip, null),
           h(Area, {
@@ -586,10 +583,10 @@ export function PaymentFunnelCard() {
               ),
               idx > 0
                 ? h(
-                    'span',
-                    { className: 'text-[11px] font-semibold text-[#B26552]' },
-                    `-${stage.dropOffRate}%`,
-                  )
+                  'span',
+                  { className: 'text-[11px] font-semibold text-[#B26552]' },
+                  `-${stage.dropOffRate}%`,
+                )
                 : null,
             ),
           ),

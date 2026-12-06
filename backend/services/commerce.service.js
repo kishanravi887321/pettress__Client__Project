@@ -264,6 +264,9 @@ export async function getCommerceSummary(type, ownerEmail, filters) {
       },
     }
     : { $sum: 0 };
+  const totalCostAmountExpression = type === 'sale'
+    ? { $sum: '$costAmount' }
+    : { $sum: 0 };
   const [summary] = await Model.aggregate([
     { $match: getSummaryMatch(ownerEmail, filters) },
     {
@@ -271,6 +274,7 @@ export async function getCommerceSummary(type, ownerEmail, filters) {
         _id: null,
         totalRecords: { $sum: 1 },
         totalAmount: { $sum: amountExpression },
+        totalCostAmount: totalCostAmountExpression,
         paidAmount: { $sum: '$paidAmount' },
         totalDues: {
           $sum: {
@@ -300,6 +304,7 @@ export async function getCommerceSummary(type, ownerEmail, filters) {
   return summary ?? {
     totalRecords: 0,
     totalAmount: 0,
+    totalCostAmount: 0,
     paidAmount: 0,
     totalDues: 0,
     dueRecords: 0,

@@ -15,6 +15,7 @@ type EntryGuard<T> = (value: unknown) => value is T
 export type CommerceSummary = {
   totalRecords: number
   totalAmount: number
+  totalCostAmount: number
   paidAmount: number
   totalDues: number
   dueRecords: number
@@ -118,6 +119,8 @@ function isCommerceSummary(value: unknown): value is CommerceSummary {
     && Number.isInteger(value.totalRecords)
     && typeof value.totalAmount === 'number'
     && Number.isFinite(value.totalAmount)
+    && typeof value.totalCostAmount === 'number'
+    && Number.isFinite(value.totalCostAmount)
     && typeof value.paidAmount === 'number'
     && Number.isFinite(value.paidAmount)
     && typeof value.totalDues === 'number'

@@ -96,6 +96,7 @@ type DashboardDateRange = {
 const emptyCommerceSummary: CommerceSummary = {
   totalRecords: 0,
   totalAmount: 0,
+  totalCostAmount: 0,
   paidAmount: 0,
   totalDues: 0,
   dueRecords: 0,
@@ -324,7 +325,7 @@ function FintechDashboardPage() {
       .reduce((sum, transaction) => sum + transaction.amount, 0)
     const paidRailProfit = railTransactions
       .reduce((sum, transaction) => sum + (transaction.profit ?? 0), 0)
-    const grossRevenue = railRevenue + salesSummary.totalAmount
+    const grossRevenue = railRevenue + salesSummary.totalCostAmount
     const totalExpenses = expensesSummary.totalAmount
     const totalSales = salesSummary.totalAmount
     const netProfit = paidRailProfit + salesSummary.totalProfit - totalExpenses
@@ -676,12 +677,12 @@ function FintechDashboardPage() {
             </div>
             <div className="mt-4">
               <p className="text-3xl font-bold tracking-tight tabular-nums sm:text-[34px]">
-                {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.grossRevenue)}
+                {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.grossRevenue)}
               </p>
               <p className="mt-0.5 text-xs text-white/75 tabular-nums">
                 {isFinancialSummaryLoading
                   ? 'Loading your account records'
-                  : `${formatCurrency(kpiSummary.grossRevenue)} bookings and product sales`}
+                  : 'Bookings and product costs'}
               </p>
             </div>
             <div className="mt-4 flex items-center gap-2">

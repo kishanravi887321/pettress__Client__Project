@@ -70,6 +70,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const [summary, setSummary] = useState<CommerceSummary>({
     totalRecords: 0,
     totalAmount: 0,
+    totalCostAmount: 0,
     paidAmount: 0,
     totalDues: 0,
     dueRecords: 0,

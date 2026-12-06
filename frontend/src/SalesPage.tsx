@@ -72,6 +72,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
     paidAmount: 0,
     totalDues: 0,
     dueRecords: 0,
+    totalProfit: 0,
   })
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -82,7 +83,8 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
   const [name, setName] = useState('')
   const [series, setSeries] = useState('')
   const [date, setDate] = useState(getLocalDateValue)
-  const [totalAmount, setTotalAmount] = useState('')
+  const [actualAmount, setActualAmount] = useState('')
+  const [costAmount, setCostAmount] = useState('')
   const [paidAmount, setPaidAmount] = useState('')
   const [notice, setNotice] = useState('')
   const [editingSaleId, setEditingSaleId] = useState<string | null>(null)
@@ -124,8 +126,9 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
   const categoryInfo = salesCategories[category]
   const endDate = getDateAfter30Days(date)
   const calculatedFinancials = calculateCommerceFinancials(
-    Number(totalAmount),
+    Number(actualAmount),
     Number(paidAmount),
+    costAmount === '' ? null : Number(costAmount),
   )
   const categorySales = sales
     .filter((sale) => sale.category === category)
@@ -146,7 +149,8 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
     setName('')
     setSeries('')
     setDate(getLocalDateValue())
-    setTotalAmount('')
+    setActualAmount('')
+    setCostAmount('')
     setPaidAmount('')
     setNotice('')
   }
@@ -161,7 +165,8 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
     setCustomerName(sale.customerName)
     setCustomerPhone(sale.customerPhone)
     setDate(sale.date)
-    setTotalAmount(String(sale.totalAmount))
+    setActualAmount(String(sale.actualAmount))
+    setCostAmount(sale.costAmount === null ? '' : String(sale.costAmount))
     setPaidAmount(String(sale.paidAmount))
     if (sale.category === 'software') {
       setName(sale.name)
@@ -189,21 +194,21 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
       return
     }
 
-    const numericTotal = Number(totalAmount)
+    const numericActualAmount = Number(actualAmount)
+    const numericCostAmount = Number(costAmount)
     const numericPaid = Number(paidAmount)
-    if (!Number.isFinite(numericTotal) || numericTotal <= 0) {
-      setNotice('Enter a total amount greater than zero.')
+    if (!Number.isFinite(numericActualAmount) || numericActualAmount <= 0) {
+      setNotice('Enter an actual amount greater than zero.')
+      return
+    }
+    if (costAmount.trim() === '' || !Number.isFinite(numericCostAmount) || numericCostAmount < 0) {
+      setNotice('Enter a valid cost amount of zero or greater.')
       return
     }
     if (!Number.isFinite(numericPaid) || numericPaid < 0) {
       setNotice('Enter a valid paid amount of zero or greater.')
       return
     }
-    if (numericPaid > numericTotal) {
-      setNotice('Paid amount cannot exceed the total amount.')
-      return
-    }
-
     let nextSale: NewSaleEntry
     if (category === 'software') {
       const trimmedName = name.trim()
@@ -218,7 +223,8 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
         customerPhone: trimmedCustomerPhone,
         name: trimmedName,
         date,
-        totalAmount: numericTotal,
+        actualAmount: numericActualAmount,
+        costAmount: numericCostAmount,
         paidAmount: numericPaid,
       }
     } else {
@@ -234,7 +240,8 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
         customerPhone: trimmedCustomerPhone,
         series: trimmedSeries,
         date,
-        totalAmount: numericTotal,
+        actualAmount: numericActualAmount,
+        costAmount: numericCostAmount,
         paidAmount: numericPaid,
       }
     }
@@ -290,7 +297,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
 
           <div className="bg-hero-mesh flex flex-col justify-between rounded-[24px] p-5 text-white shadow-[0_18px_36px_-14px_rgba(27,71,219,0.45)] sm:p-6 lg:col-span-4">
             <span className="text-xs font-semibold text-white/80 uppercase tracking-wider">
-              Total Sales Volume
+              Actual Sales Amount
             </span>
             <strong className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl">
               {currencyFormatter.format(summary.totalAmount)}
@@ -298,6 +305,9 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
             <span className="mt-2 text-xs text-white/75 tabular-nums">
               Collected: {currencyFormatter.format(summary.paidAmount)}
               {' · '}Dues: {currencyFormatter.format(summary.totalDues)}
+            </span>
+            <span className="mt-1 text-xs text-white/75 tabular-nums">
+              Profit from fully paid sales: {currencyFormatter.format(summary.totalProfit)}
             </span>
           </div>
         </section>
@@ -428,18 +438,36 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                     <div className="flex flex-col gap-1.5">
                       <label
                         className="text-xs font-semibold text-[#232E32]/75"
-                        htmlFor="saleTotalAmount"
+                        htmlFor="saleActualAmount"
                       >
-                        Total amount (₹)
+                        Actual amount (₹)
                       </label>
                       <input
-                        id="saleTotalAmount"
+                        id="saleActualAmount"
                         min="0.01"
-                        onChange={(event) => setTotalAmount(event.target.value)}
+                        onChange={(event) => setActualAmount(event.target.value)}
                         required
                         step="0.01"
                         type="number"
-                        value={totalAmount}
+                        value={actualAmount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleCostAmount"
+                      >
+                        Cost amount (₹)
+                      </label>
+                      <input
+                        id="saleCostAmount"
+                        min="0"
+                        onChange={(event) => setCostAmount(event.target.value)}
+                        required
+                        step="0.01"
+                        type="number"
+                        value={costAmount}
                         className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
@@ -473,7 +501,24 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         readOnly
                         step="0.01"
                         type="number"
-                        value={calculatedFinancials.dues}
+                        value={actualAmount === '' ? '' : calculatedFinancials.dues}
+                        className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleProfit"
+                      >
+                        Profit (when paid equals cost)
+                      </label>
+                      <input
+                        id="saleProfit"
+                        readOnly
+                        type="text"
+                        value={calculatedFinancials.profit === null
+                          ? 'Pending'
+                          : currencyFormatter.format(calculatedFinancials.profit)}
                         className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
                       />
                     </div>
@@ -521,18 +566,36 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                     <div className="flex flex-col gap-1.5">
                       <label
                         className="text-xs font-semibold text-[#232E32]/75"
-                        htmlFor="saleTotalAmount"
+                        htmlFor="saleActualAmount"
                       >
-                        Total amount (₹)
+                        Actual amount (₹)
                       </label>
                       <input
-                        id="saleTotalAmount"
+                        id="saleActualAmount"
                         min="0.01"
-                        onChange={(event) => setTotalAmount(event.target.value)}
+                        onChange={(event) => setActualAmount(event.target.value)}
                         required
                         step="0.01"
                         type="number"
-                        value={totalAmount}
+                        value={actualAmount}
+                        className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleCostAmount"
+                      >
+                        Cost amount (₹)
+                      </label>
+                      <input
+                        id="saleCostAmount"
+                        min="0"
+                        onChange={(event) => setCostAmount(event.target.value)}
+                        required
+                        step="0.01"
+                        type="number"
+                        value={costAmount}
                         className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       />
                     </div>
@@ -566,7 +629,24 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                         readOnly
                         step="0.01"
                         type="number"
-                        value={calculatedFinancials.dues}
+                        value={actualAmount === '' ? '' : calculatedFinancials.dues}
+                        className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        className="text-xs font-semibold text-[#232E32]/75"
+                        htmlFor="saleProfit"
+                      >
+                        Profit (when paid equals cost)
+                      </label>
+                      <input
+                        id="saleProfit"
+                        readOnly
+                        type="text"
+                        value={calculatedFinancials.profit === null
+                          ? 'Pending'
+                          : currencyFormatter.format(calculatedFinancials.profit)}
                         className="h-10 rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
                       />
                     </div>
@@ -575,7 +655,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
               </div>
 
               <p className="mt-3 text-xs text-[#232E32]/55">
-                Customer details are required. Dues and payment status are calculated from total and paid amounts.
+                Dues = cost amount − paid amount. Profit = paid amount − actual amount, shown only when paid equals cost.
               </p>
               {notice && (
                 <p
@@ -661,7 +741,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                               {formatDate(sale.date)} → {formatDate(saleEndDate)}
                             </p>
                             <p className="mt-0.5 text-xs font-bold text-[#232E32] tabular-nums">
-                              {currencyFormatter.format(sale.totalAmount)}
+                              {currencyFormatter.format(sale.actualAmount)}
                             </p>
                           </div>
                           <ChevronDown
@@ -723,9 +803,17 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-[#232E32]/55">Total</dt>
+                          <dt className="text-[#232E32]/55">Actual amount</dt>
                           <dd className="mt-0.5 font-bold text-[#232E32] tabular-nums">
-                            {currencyFormatter.format(sale.totalAmount)}
+                            {currencyFormatter.format(sale.actualAmount)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">Cost amount</dt>
+                          <dd className="mt-0.5 font-semibold text-[#232E32] tabular-nums">
+                            {sale.costAmount === null
+                              ? 'Not entered'
+                              : currencyFormatter.format(sale.costAmount)}
                           </dd>
                         </div>
                         <div>
@@ -738,6 +826,16 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                           <dt className="text-[#232E32]/55">Dues</dt>
                           <dd className="mt-0.5 font-bold text-[#B26552] tabular-nums">
                             {currencyFormatter.format(sale.dues)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[#232E32]/55">Profit</dt>
+                          <dd className="mt-0.5 font-bold text-[#1B47DB] tabular-nums">
+                            {sale.profit !== null
+                              ? currencyFormatter.format(sale.profit)
+                              : sale.costAmount === null
+                                ? 'Cost not entered'
+                                : 'Pending'}
                           </dd>
                         </div>
                         <div>

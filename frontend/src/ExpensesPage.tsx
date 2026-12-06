@@ -73,6 +73,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
     paidAmount: 0,
     totalDues: 0,
     dueRecords: 0,
+    totalProfit: 0,
   })
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -125,6 +126,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   const calculatedFinancials = calculateCommerceFinancials(
     Number(totalAmount),
     Number(paidAmount),
+    null,
   )
   const categoryExpenses = expenses
     .filter((expense) => expense.category === category)

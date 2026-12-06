@@ -36,6 +36,7 @@ import {
   listSales,
   type CommerceSummary,
 } from './services/commerce.api'
+import { calculateCommerceFinancials } from './services/commerceCalculations'
 
 const categoryLabels: Record<Exclude<ChannelFilter, 'all'>, string> = {
   rail: 'Rail & PNR',
@@ -98,6 +99,7 @@ const emptyCommerceSummary: CommerceSummary = {
   paidAmount: 0,
   totalDues: 0,
   dueRecords: 0,
+  totalProfit: 0,
 }
 
 async function loadCommerceSummaries(
@@ -183,7 +185,8 @@ function FintechDashboardPage() {
   const [entryCustomer, setEntryCustomer] = useState('')
   const [entryPhone, setEntryPhone] = useState('')
   const [entryItemName, setEntryItemName] = useState('')
-  const [entryTotal, setEntryTotal] = useState('')
+  const [entryActualAmount, setEntryActualAmount] = useState('')
+  const [entryCostAmount, setEntryCostAmount] = useState('')
   const [entryPaid, setEntryPaid] = useState('')
   const [entryNotice, setEntryNotice] = useState('')
 
@@ -324,7 +327,7 @@ function FintechDashboardPage() {
     const grossRevenue = railRevenue + salesSummary.totalAmount
     const totalExpenses = expensesSummary.totalAmount
     const totalSales = salesSummary.totalAmount
-    const netProfit = paidRailProfit + totalSales - totalExpenses
+    const netProfit = paidRailProfit + salesSummary.totalProfit - totalExpenses
     const railDues = railTransactions
       .reduce((sum, transaction) => sum + transaction.dues, 0)
     const pendingDues = railDues + salesSummary.totalDues + expensesSummary.totalDues
@@ -342,6 +345,11 @@ function FintechDashboardPage() {
   }, [periodTransactions, salesSummary, expensesSummary])
 
   const isFinancialSummaryLoading = isLiveDataLoading || isCommerceSummaryLoading
+  const quickSaleFinancials = calculateCommerceFinancials(
+    Number(entryActualAmount),
+    Number(entryPaid || 0),
+    entryCostAmount === '' ? null : Number(entryCostAmount),
+  )
   const timeframeRangeLabel =
     `${formatDate(activeStartDate)} – ${formatDate(activeEndDate)}`
 
@@ -386,7 +394,8 @@ function FintechDashboardPage() {
     const trimmedName = entryCustomer.trim()
     const trimmedPhone = entryPhone.trim()
     const trimmedItem = entryItemName.trim()
-    const totalNum = Number(entryTotal)
+    const actualAmount = Number(entryActualAmount)
+    const costAmount = Number(entryCostAmount)
     const paidNum = Number(entryPaid || 0)
 
     if (!trimmedName || trimmedPhone.replace(/\D/g, '').length < 7) {
@@ -397,19 +406,22 @@ function FintechDashboardPage() {
       setEntryNotice('Enter a product or series name.')
       return
     }
-    if (!Number.isFinite(totalNum) || totalNum <= 0) {
-      setEntryNotice('Enter a total amount greater than zero.')
+    if (!Number.isFinite(actualAmount) || actualAmount <= 0) {
+      setEntryNotice('Enter an actual amount greater than zero.')
+      return
+    }
+    if (
+      entryCostAmount.trim() === ''
+      || !Number.isFinite(costAmount)
+      || costAmount < 0
+    ) {
+      setEntryNotice('Enter a valid cost amount of zero or greater.')
       return
     }
     if (!Number.isFinite(paidNum) || paidNum < 0) {
       setEntryNotice('Enter a valid paid amount.')
       return
     }
-    if (paidNum > totalNum) {
-      setEntryNotice('Paid amount cannot exceed the total amount.')
-      return
-    }
-
     const dateStr = getLocalDateValue()
     const nextEntry: NewSaleEntry =
       entryCategory === 'software'
@@ -419,7 +431,8 @@ function FintechDashboardPage() {
             customerPhone: trimmedPhone,
             name: trimmedItem,
             date: dateStr,
-            totalAmount: totalNum,
+            actualAmount,
+            costAmount,
             paidAmount: paidNum,
           }
         : {
@@ -428,7 +441,8 @@ function FintechDashboardPage() {
             customerPhone: trimmedPhone,
             series: trimmedItem,
             date: dateStr,
-            totalAmount: totalNum,
+            actualAmount,
+            costAmount,
             paidAmount: paidNum,
           }
 
@@ -449,7 +463,8 @@ function FintechDashboardPage() {
       setEntryCustomer('')
       setEntryPhone('')
       setEntryItemName('')
-      setEntryTotal('')
+      setEntryActualAmount('')
+      setEntryCostAmount('')
       setEntryPaid('')
       setEntryNotice('')
       setIsQuickAddOpen(false)
@@ -750,7 +765,7 @@ function FintechDashboardPage() {
                 {isFinancialSummaryLoading ? 'Loading...' : formatCompactCurrency(kpiSummary.netProfit)}
               </p>
               <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                Paid rail profit + sales − expenses
+                Paid rail and product profit − expenses
               </p>
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
@@ -1069,11 +1084,35 @@ function FintechDashboardPage() {
 
             <div className="mt-5 grid grid-cols-2 gap-3 rounded-2xl bg-[#EBEBEC]/55 p-4 text-xs">
               <div>
-                <p className="text-[#232E32]/55">Total Amount</p>
+                <p className="text-[#232E32]/55">
+                  {selectedTxn.source === 'sale' ? 'Actual Amount' : 'Total Amount'}
+                </p>
                 <p className="mt-0.5 text-base font-bold text-[#232E32] tabular-nums">
                   {formatCurrency(selectedTxn.amount)}
                 </p>
               </div>
+              {selectedTxn.source === 'sale' && (
+                <>
+                  <div>
+                    <p className="text-[#232E32]/55">Cost Amount</p>
+                    <p className="mt-0.5 text-base font-bold text-[#232E32] tabular-nums">
+                      {selectedTxn.costAmount == null
+                        ? 'Not entered'
+                        : formatCurrency(selectedTxn.costAmount)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[#232E32]/55">Profit</p>
+                    <p className="mt-0.5 text-base font-bold text-[#1B47DB] tabular-nums">
+                      {selectedTxn.profit == null
+                        ? selectedTxn.costAmount == null
+                          ? 'Cost not entered'
+                          : 'Pending'
+                        : formatCurrency(selectedTxn.profit)}
+                    </p>
+                  </div>
+                </>
+              )}
               <div>
                 <p className="text-[#232E32]/55">Paid Amount</p>
                 <p className="mt-0.5 text-base font-bold text-[#1B47DB] tabular-nums">
@@ -1228,16 +1267,31 @@ function FintechDashboardPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#232E32]/75">
-                    Total Amount (₹)
+                    Actual Amount (₹)
                   </label>
                   <input
                     type="number"
-                    min="1"
+                    min="0.01"
                     step="0.01"
                     required
-                    value={entryTotal}
-                    onChange={(e) => setEntryTotal(e.target.value)}
+                    value={entryActualAmount}
+                    onChange={(e) => setEntryActualAmount(e.target.value)}
                     placeholder="15000"
+                    className="h-10 w-full rounded-xl border border-[#232E32]/12 px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#232E32]/75">
+                    Cost Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={entryCostAmount}
+                    onChange={(e) => setEntryCostAmount(e.target.value)}
+                    placeholder="9000"
                     className="h-10 w-full rounded-xl border border-[#232E32]/12 px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                   />
                 </div>
@@ -1254,6 +1308,32 @@ function FintechDashboardPage() {
                     onChange={(e) => setEntryPaid(e.target.value)}
                     placeholder="12000"
                     className="h-10 w-full rounded-xl border border-[#232E32]/12 px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#232E32]/75">
+                    Dues (₹)
+                  </label>
+                  <input
+                    type="number"
+                    readOnly
+                    value={entryActualAmount === '' ? '' : quickSaleFinancials.dues}
+                    className="h-10 w-full rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-[#232E32]/75">
+                    Profit (when paid equals cost)
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={entryCostAmount === ''
+                      ? 'Enter cost amount'
+                      : quickSaleFinancials.profit === null
+                        ? 'Pending'
+                        : formatCurrency(quickSaleFinancials.profit)}
+                    className="h-10 w-full rounded-xl border border-[#232E32]/8 bg-[#EBEBEC]/60 px-3 text-sm text-[#232E32]/70"
                   />
                 </div>
               </div>

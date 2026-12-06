@@ -18,6 +18,7 @@ export type CommerceSummary = {
   paidAmount: number
   totalDues: number
   dueRecords: number
+  totalProfit: number
 }
 
 export type CommerceSummaryOptions = {
@@ -34,22 +35,29 @@ function isNonNegativeAmount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 
-function isBaseEntry(value: unknown): value is Record<string, unknown> {
+function isBaseEntry(
+  value: unknown,
+  amountField: 'actualAmount' | 'totalAmount',
+): value is Record<string, unknown> {
   return isRecord(value)
     && typeof value.id === 'string'
     && ['software', 'vps', 'ip'].includes(String(value.category))
     && typeof value.date === 'string'
-    && isNonNegativeAmount(value.totalAmount)
-    && value.totalAmount > 0
+    && isNonNegativeAmount(value[amountField])
+    && value[amountField] > 0
     && isNonNegativeAmount(value.paidAmount)
 }
 
 function isSaleEntry(value: unknown): value is SaleEntry {
   if (
-    !isBaseEntry(value)
+    !isBaseEntry(value, 'actualAmount')
     || typeof value.customerName !== 'string'
     || typeof value.customerPhone !== 'string'
     || !isNonNegativeAmount(value.dues)
+    || !(value.costAmount === null || isNonNegativeAmount(value.costAmount))
+    || !(value.profit === null || (
+      typeof value.profit === 'number' && Number.isFinite(value.profit)
+    ))
     || (value.status !== 'paid' && value.status !== 'remaining')
   ) {
     return false
@@ -67,7 +75,7 @@ function isSaleEntry(value: unknown): value is SaleEntry {
 
 function isExpenseEntry(value: unknown): value is ExpenseEntry {
   if (
-    !isBaseEntry(value)
+    !isBaseEntry(value, 'totalAmount')
     || !isNonNegativeAmount(value.dues)
     || (value.status !== 'paid' && value.status !== 'remaining')
   ) {
@@ -116,6 +124,8 @@ function isCommerceSummary(value: unknown): value is CommerceSummary {
     && Number.isFinite(value.totalDues)
     && typeof value.dueRecords === 'number'
     && Number.isInteger(value.dueRecords)
+    && typeof value.totalProfit === 'number'
+    && Number.isFinite(value.totalProfit)
 }
 
 async function getCommerceSummary(

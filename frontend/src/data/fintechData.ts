@@ -63,6 +63,7 @@ export type FintechTransaction = {
   type: TransactionType
   date: string
   amount: number
+  costAmount?: number | null
   paidAmount: number
   dues: number
   method: 'UPI' | 'Bank transfer' | 'Card' | 'Cash' | 'Other' | 'Not recorded'
@@ -446,12 +447,13 @@ export function buildCombinedTransactions(
       category: sale.category,
       type: 'inflow',
       date: sale.date,
-      amount: sale.totalAmount,
+      amount: sale.actualAmount,
+      costAmount: sale.costAmount,
       paidAmount: sale.paidAmount,
       dues: sale.dues,
       method: 'Not recorded',
       status: sale.status,
-      profit: null,
+      profit: sale.profit,
       source: 'sale',
     })
   }

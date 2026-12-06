@@ -2,8 +2,10 @@ export type SaleCategory = 'software' | 'vps' | 'ip'
 export type SaleStatus = 'paid' | 'remaining'
 
 type SaleAmounts = {
-  totalAmount: number
+  actualAmount: number
+  costAmount: number | null
   paidAmount: number
+  profit: number | null
 }
 
 type CustomerDetails = {
@@ -31,5 +33,7 @@ export type InfrastructureSale = SaleAmounts & CustomerDetails & {
 
 export type SaleEntry = SoftwareSale | InfrastructureSale
 export type NewSaleEntry =
-  | Omit<SoftwareSale, 'id' | 'dues' | 'status'>
-  | Omit<InfrastructureSale, 'id' | 'dues' | 'status'>
+  | (Omit<SoftwareSale, 'id' | 'dues' | 'status' | 'profit' | 'costAmount'>
+    & { costAmount: number })
+  | (Omit<InfrastructureSale, 'id' | 'dues' | 'status' | 'profit' | 'costAmount'>
+    & { costAmount: number })

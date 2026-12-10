@@ -13,6 +13,8 @@ const corsOrigins = [...new Set([
   'https://www.hisabpro.online',
   'https://ticket-theta-neon.vercel.app',
   'http://52.64.20.244:5173/',
+  'http://test.hisabpro.online:5173',
+  'http://test.hisabpro.online',
 ])];
 
 const mongodbUri = process.env.MONGODB_URI;

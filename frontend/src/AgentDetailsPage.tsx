@@ -17,6 +17,7 @@ import type {
   AgentRecord,
   AgentSummary,
   JourneyQuota,
+  NewAgentRecord,
   PaymentMethod,
 } from './agents'
 import {
@@ -283,8 +284,7 @@ function AgentDetailsPage() {
       return
     }
 
-    const nextRecord: AgentRecord = {
-      id: editingRecordId ?? crypto.randomUUID(),
+    const recordValues: NewAgentRecord = {
       bookingDate: recordForm.bookingDate,
       pnr: recordForm.pnr.trim(),
       from,
@@ -298,9 +298,12 @@ function AgentDetailsPage() {
     setIsSaving(true)
     try {
       if (editingRecordId) {
-        await updateAgentRecord(agent.id, editingRecordId, nextRecord)
+        await updateAgentRecord(agent.id, editingRecordId, {
+          id: editingRecordId,
+          ...recordValues,
+        })
       } else {
-        await createAgentRecord(agent.id, nextRecord)
+        await createAgentRecord(agent.id, recordValues)
       }
 
       const targetPage = editingRecordId ? recordPage : 1

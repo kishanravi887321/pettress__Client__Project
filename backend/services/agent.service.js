@@ -337,7 +337,10 @@ export async function createAgentRecord(ownerEmail, agentId, payload) {
     throw new AppError(404, 'Agent not found.');
   }
 
-  const record = await validateJourneyRecord(ownerEmail, agent, payload);
+  const record = await validateJourneyRecord(ownerEmail, agent, {
+    ...payload,
+    id: new mongoose.Types.ObjectId().toString(),
+  });
   agent.records.push(record.toObject());
   try {
     await agent.save();

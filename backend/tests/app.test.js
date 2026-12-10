@@ -139,6 +139,52 @@ test('agent list is scoped to the email in the verified access token', async () 
   }
 });
 
+test('agent records are assigned an ID by the server when created', async () => {
+  const originalFindOne = Agent.findOne;
+  const agentId = '0123456789abcdef01234567';
+  const storedAgent = {
+    name: 'Agent',
+    phone: '+91 98765 43210',
+    records: [],
+    async save() {},
+  };
+  Agent.findOne = async () => storedAgent;
+
+  try {
+    const tokenPair = await generateTokenPair({
+      _id: 'test-user-id',
+      email: 'account@example.com',
+    });
+    const response = await fetch(`${baseUrl}/api/v1/agents/${agentId}/records`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${tokenPair.accessToken}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        bookingDate: '2026-12-10',
+        pnr: '5555',
+        from: 'Mumbai Central',
+        to: 'Ahmedabad Junction',
+        passengerCount: 1,
+        quota: 'General (Opening)',
+        farePrice: 0,
+        totalAmount: 0,
+        paymentReceived: 0,
+        paymentMethod: 'UPI',
+      }),
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 201);
+    assert.match(body.data.record.id, /^[a-f\d]{24}$/);
+    assert.equal(body.data.record.remainingDues, 0);
+    assert.equal(storedAgent.records.length, 1);
+  } finally {
+    Agent.findOne = originalFindOne;
+  }
+});
+
 test('agent updates calculate journey dues, profit, and payment status on the server', async () => {
   const originalAgentUpdate = Agent.findOneAndUpdate;
   let agentUpdate;

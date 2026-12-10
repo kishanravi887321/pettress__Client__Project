@@ -19,6 +19,8 @@ export type AgentRecord = {
   paymentStatus: PaymentStatus
 }
 
+export type NewAgentRecord = Omit<AgentRecord, 'id'>
+
 export type Agent = {
   id: string
   name: string

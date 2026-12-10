@@ -1,4 +1,11 @@
-import type { Agent, AgentRecord, AgentRecordPage, AgentSummary, JourneyQuota } from '../agents'
+import type {
+  Agent,
+  AgentRecord,
+  AgentRecordPage,
+  AgentSummary,
+  JourneyQuota,
+  NewAgentRecord,
+} from '../agents'
 import { authenticatedApiFetch } from './auth.api'
 
 const validQuotas = new Set([
@@ -204,7 +211,7 @@ export async function createAgent(name: string, phone: string): Promise<Agent> {
 async function saveAgentRecord(
   path: string,
   method: 'POST' | 'PUT',
-  record: AgentRecord,
+  record: AgentRecord | NewAgentRecord,
 ): Promise<AgentRecord> {
   const response = await authenticatedApiFetch(path, {
     method,
@@ -223,7 +230,10 @@ async function saveAgentRecord(
   return payload.data.record
 }
 
-export function createAgentRecord(agentId: string, record: AgentRecord): Promise<AgentRecord> {
+export function createAgentRecord(
+  agentId: string,
+  record: NewAgentRecord,
+): Promise<AgentRecord> {
   return saveAgentRecord(
     `/agents/${encodeURIComponent(agentId)}/records`,
     'POST',

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { getAccessToken, refreshAccessToken } from '../services/auth.api'
+import { PageLoadingScreen } from './Loaders'
 
 const userEmailKey = 'train-info-user-email'
 
@@ -34,11 +35,7 @@ function ProtectedRoute() {
   }, [])
 
   if (status === 'checking') {
-    return (
-      <main className="flex min-h-screen items-center justify-center text-sm text-[#232E32]/60">
-        Checking sign-in...
-      </main>
-    )
+    return <PageLoadingScreen label="Checking sign-in…" />
   }
 
   if (status === 'unauthenticated') {

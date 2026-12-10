@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
+  Activity,
   Bell,
   ChevronDown,
   ChevronRight,
   Code2,
+  Download,
   FolderKanban,
   Globe,
   Layers,
@@ -22,6 +24,7 @@ import {
 } from 'lucide-react'
 import { logoutFromBackend } from '../services/auth.api'
 import { listAgentSummaries } from '../services/agents.api'
+import { Spinner, TopProgressBar } from './Loaders'
 
 const userEmailKey = 'train-info-user-email'
 
@@ -45,18 +48,20 @@ export type AppShellProps = {
   searchQuery?: string
   onSearchChange?: (value: string) => void
   searchPlaceholder?: string
+  isSyncing?: boolean
+  onExportCsv?: () => void
 }
 
 const notificationsList = [
   {
     id: 'notif-1',
-    title: 'PNR booking #408 confirmed',
-    meta: '₹1,42,800 paid via UPI Instant · 12m ago',
+    title: 'Settlement cycle #408 cleared',
+    meta: '₹1,42,800 reconciled via UPI Instant · 12m ago',
   },
   {
     id: 'notif-2',
-    title: '2 agent bookings have payments due',
-    meta: 'Aarav Sharma & Meera Iyer · ₹24,150 due',
+    title: '2 agent invoices approaching due date',
+    meta: 'Aarav Sharma & Meera Iyer · ₹24,150 pending',
   },
   {
     id: 'notif-3',
@@ -66,6 +71,7 @@ const notificationsList = [
 ] as const
 
 const workspaces = [
+  { id: 'finops-prod', name: 'TrainInfo · FinOps Prod', region: 'IN-WEST' },
   { id: 'rail-desk', name: 'Rail & Tatkal Desk', region: 'CORRIDOR-01' },
   { id: 'cloud-infra', name: 'VPS & IP Infrastructure', region: 'SGP-MUM' },
 ] as const
@@ -75,6 +81,8 @@ function AppShell({
   searchQuery,
   onSearchChange,
   searchPlaceholder = 'Search resources, PNRs, agents, or invoices...',
+  onExportCsv,
+  isSyncing = false,
 }: AppShellProps) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -84,6 +92,7 @@ function AppShell({
   const [agentCountError, setAgentCountError] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [localSearch, setLocalSearch] = useState('')
+  const [isSigningOut, setIsSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
   const [activeWorkspace, setActiveWorkspace] = useState<string>(
     workspaces[0].id,
@@ -100,9 +109,9 @@ function AppShell({
   const email = sessionStorage.getItem(userEmailKey) || 'joshi.kumar@traininfo.in'
   const displayName = email.includes('@')
     ? email
-        .split('@')[0]
-        .replace(/[._-]+/g, ' ')
-        .replace(/\b\w/g, (c) => c.toUpperCase())
+      .split('@')[0]
+      .replace(/[._-]+/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase())
     : email
   const initial = displayName.charAt(0).toUpperCase() || 'J'
 
@@ -138,11 +147,14 @@ function AppShell({
   }, [])
 
   async function handleSignOut() {
+    if (isSigningOut) return
+    setIsSigningOut(true)
     setSignOutError('')
     try {
       await logoutFromBackend()
     } catch (error) {
       setSignOutError(error instanceof Error ? error.message : 'Sign out failed.')
+      setIsSigningOut(false)
       return
     }
 
@@ -171,12 +183,10 @@ function AppShell({
     workspaces.find((w) => w.id === activeWorkspace) ?? workspaces[0]
 
   const navItemClass = (isActive: boolean, collapsed: boolean) =>
-    `group relative flex items-center ${
-      collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
-    } h-10 rounded-lg text-[13.5px] font-medium transition-colors ${
-      isActive
-        ? 'bg-[#1B47DB]/10 font-semibold text-[#1B47DB]'
-        : 'text-[#232E32]/75 hover:bg-[#EBEBEC]/75 hover:text-[#232E32]'
+    `group relative flex items-center ${collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+    } h-10 rounded-lg text-[13.5px] font-medium transition-colors ${isActive
+      ? 'bg-[#1B47DB]/10 font-semibold text-[#1B47DB]'
+      : 'text-[#232E32]/75 hover:bg-[#EBEBEC]/75 hover:text-[#232E32]'
     }`
 
   const renderSidebarContent = (collapsed: boolean) => (
@@ -200,11 +210,10 @@ function AppShell({
             )}
             <span className="flex items-center gap-3">
               <LayoutDashboard
-                className={`h-[18px] w-[18px] shrink-0 ${
-                  pathname === '/dashboard'
-                    ? 'text-[#1B47DB]'
-                    : 'text-[#232E32]/55 group-hover:text-[#232E32]'
-                }`}
+                className={`h-[18px] w-[18px] shrink-0 ${pathname === '/dashboard'
+                  ? 'text-[#1B47DB]'
+                  : 'text-[#232E32]/55 group-hover:text-[#232E32]'
+                  }`}
               />
               {!collapsed && <span>Dashboard</span>}
             </span>
@@ -224,21 +233,31 @@ function AppShell({
             )}
             <span className="flex items-center gap-3">
               <Users
-                className={`h-[18px] w-[18px] shrink-0 ${
-                  pathname === '/agents' || pathname.startsWith('/agents/')
-                    ? 'text-[#1B47DB]'
-                    : 'text-[#232E32]/55 group-hover:text-[#232E32]'
-                }`}
+                className={`h-[18px] w-[18px] shrink-0 ${pathname === '/agents' || pathname.startsWith('/agents/')
+                  ? 'text-[#1B47DB]'
+                  : 'text-[#232E32]/55 group-hover:text-[#232E32]'
+                  }`}
               />
               {!collapsed && <span>Agents</span>}
             </span>
             {!collapsed && (
-              <span
-                title={agentCountError ? 'Unable to load agent count' : undefined}
-                className="rounded-md bg-[#232E32] px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums"
-              >
-                {agentCountError ? '!' : agentCount ?? '...'}
-              </span>
+              agentCountError ? (
+                <span
+                  title="Unable to load agent count"
+                  className="rounded-md bg-[#B26552]/15 px-1.5 py-0.5 text-[11px] font-semibold text-[#B26552]"
+                >
+                  !
+                </span>
+              ) : agentCount === null ? (
+                <span
+                  aria-label="Loading agent count"
+                  className="h-5 w-6 animate-pulse rounded-md bg-[#232E32]/12"
+                />
+              ) : (
+                <span className="rounded-md bg-[#232E32] px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+                  {agentCount}
+                </span>
+              )
             )}
           </Link>
 
@@ -253,11 +272,10 @@ function AppShell({
             )}
             <span className="flex items-center gap-3">
               <FolderKanban
-                className={`h-[18px] w-[18px] shrink-0 ${
-                  pathname === '/files'
-                    ? 'text-[#1B47DB]'
-                    : 'text-[#232E32]/55 group-hover:text-[#232E32]'
-                }`}
+                className={`h-[18px] w-[18px] shrink-0 ${pathname === '/files'
+                  ? 'text-[#1B47DB]'
+                  : 'text-[#232E32]/55 group-hover:text-[#232E32]'
+                  }`}
               />
               {!collapsed && <span>Documents</span>}
             </span>
@@ -266,10 +284,10 @@ function AppShell({
 
         <div className="my-3 border-t border-[#232E32]/8" />
 
-        {/* Product Expenses and Sales */}
+        {/* Product Ledgers Section (GCP-style resource groups) */}
         {!collapsed && (
           <p className="mb-1.5 px-4 text-[10.5px] font-bold tracking-[0.12em] text-[#232E32]/45 uppercase">
-            Expenses & Sales
+            Product Ledgers
           </p>
         )}
         <div className="space-y-0.5 px-2.5">
@@ -302,19 +320,17 @@ function AppShell({
                   )}
                   <span className="flex items-center gap-3">
                     <Icon
-                      className={`h-[18px] w-[18px] shrink-0 ${
-                        isCategoryActive
-                          ? 'text-[#1B47DB]'
-                          : 'text-[#232E32]/55 group-hover:text-[#232E32]'
-                      }`}
+                      className={`h-[18px] w-[18px] shrink-0 ${isCategoryActive
+                        ? 'text-[#1B47DB]'
+                        : 'text-[#232E32]/55 group-hover:text-[#232E32]'
+                        }`}
                     />
                     {!collapsed && <span>{label}</span>}
                   </span>
                   {!collapsed && (
                     <ChevronRight
-                      className={`h-3.5 w-3.5 text-[#232E32]/45 transition-transform duration-150 ${
-                        isOpen ? 'rotate-90' : ''
-                      }`}
+                      className={`h-3.5 w-3.5 text-[#232E32]/45 transition-transform duration-150 ${isOpen ? 'rotate-90' : ''
+                        }`}
                     />
                   )}
                 </button>
@@ -323,22 +339,20 @@ function AppShell({
                     <Link
                       to={`/sales/${key}`}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`block rounded-md px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
-                        pathname === `/sales/${key}`
-                          ? 'bg-[#1B47DB]/10 font-semibold text-[#1B47DB]'
-                          : 'text-[#232E32]/65 hover:bg-[#EBEBEC]/70 hover:text-[#232E32]'
-                      }`}
+                      className={`block rounded-md px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${pathname === `/sales/${key}`
+                        ? 'bg-[#1B47DB]/10 font-semibold text-[#1B47DB]'
+                        : 'text-[#232E32]/65 hover:bg-[#EBEBEC]/70 hover:text-[#232E32]'
+                        }`}
                     >
-                      Sales
+                      Sales Ledger
                     </Link>
                     <Link
                       to={`/expenses/${key}`}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`block rounded-md px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${
-                        pathname === `/expenses/${key}`
-                          ? 'bg-[#1B47DB]/10 font-semibold text-[#1B47DB]'
-                          : 'text-[#232E32]/65 hover:bg-[#EBEBEC]/70 hover:text-[#232E32]'
-                      }`}
+                      className={`block rounded-md px-2.5 py-1.5 text-[12.5px] font-medium transition-colors ${pathname === `/expenses/${key}`
+                        ? 'bg-[#1B47DB]/10 font-semibold text-[#1B47DB]'
+                        : 'text-[#232E32]/65 hover:bg-[#EBEBEC]/70 hover:text-[#232E32]'
+                        }`}
                     >
                       Expenses
                     </Link>
@@ -350,33 +364,51 @@ function AppShell({
         </div>
       </div>
 
-      {/* Sidebar Footer */}
+      {/* Bottom GCP-style Status & Collapse Rail Footer */}
       <div className="border-t border-[#232E32]/8 p-2.5 space-y-2">
-        <div
-          className={`flex min-h-10 items-center ${
-            collapsed ? 'justify-center' : 'gap-3 px-2'
-          }`}
-          title={displayName}
-        >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#1B47DB] to-[#6997E4] text-xs font-bold text-white">
-            {initial}
+        {!collapsed && (
+          <div className="bg-dark-mesh rounded-xl p-3.5 text-white">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#94B5E3]">
+                <Activity className="h-3.5 w-3.5" />
+                Live Sync
+              </span>
+              <span className="h-2 w-2 rounded-full bg-[#6997E4] shadow-[0_0_8px_#6997E4]" />
+            </div>
+            <p className="mt-1.5 text-xs font-semibold text-white">
+              Q4 Settlement Cycle
+            </p>
+            <p className="mt-0.5 text-[11px] text-white/65">
+              94.2% ledger reconciled
+            </p>
+            {onExportCsv && (
+              <button
+                type="button"
+                onClick={onExportCsv}
+                className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#1B47DB] px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#6997E4]"
+              >
+                <Download className="h-3 w-3" />
+                Export CSV
+              </button>
+            )}
           </div>
-          {!collapsed && (
-            <span className="min-w-0 truncate text-[13px] font-semibold text-[#232E32]">
-              {displayName}
-            </span>
-          )}
-        </div>
+        )}
+
         <button
           type="button"
           title="Sign out"
+          disabled={isSigningOut}
           onClick={handleSignOut}
           className={`flex h-9 w-full items-center ${
             collapsed ? 'justify-center px-2' : 'gap-3 px-3'
-          } rounded-lg text-[13px] font-medium text-[#232E32]/70 transition-colors hover:bg-[#B26552]/10 hover:text-[#B26552]`}
+          } rounded-lg text-[13px] font-medium text-[#232E32]/70 transition-colors hover:bg-[#B26552]/10 hover:text-[#B26552] disabled:opacity-60`}
         >
-          <LogOut className="h-4 w-4 shrink-0" />
-          {!collapsed && <span>Sign out</span>}
+          {isSigningOut ? (
+            <Spinner className="h-4 w-4 shrink-0 text-[#B26552]" />
+          ) : (
+            <LogOut className="h-4 w-4 shrink-0" />
+          )}
+          {!collapsed && <span>{isSigningOut ? 'Signing out…' : 'Sign out'}</span>}
         </button>
         {signOutError && (
           <p aria-live="polite" className="px-2 text-xs text-red-600" role="alert">
@@ -389,9 +421,8 @@ function AppShell({
           type="button"
           onClick={() => setIsSidebarCollapsed((prev) => !prev)}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className={`hidden h-9 w-full items-center lg:flex ${
-            collapsed ? 'justify-center px-2' : 'justify-between px-3'
-          } rounded-lg border border-[#232E32]/10 bg-[#EBEBEC]/40 text-xs font-semibold text-[#232E32]/70 transition-colors hover:bg-[#EBEBEC] hover:text-[#232E32]`}
+          className={`hidden h-9 w-full items-center lg:flex ${collapsed ? 'justify-center px-2' : 'justify-between px-3'
+            } rounded-lg border border-[#232E32]/10 bg-[#EBEBEC]/40 text-xs font-semibold text-[#232E32]/70 transition-colors hover:bg-[#EBEBEC] hover:text-[#232E32]`}
         >
           {!collapsed && <span>Collapse rail</span>}
           {collapsed ? (
@@ -408,6 +439,7 @@ function AppShell({
     <div className="flex min-h-screen flex-col bg-[#EBEBEC] text-[#232E32]">
       {/* GCP-style Full-Width Top Console Bar */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-[#232E32]/10 bg-white px-3 sm:px-4">
+        <TopProgressBar active={isSyncing} />
         {/* Left: Hamburger + Brand + Workspace Selector */}
         <div className="flex items-center gap-2 sm:gap-3">
           <button
@@ -468,11 +500,10 @@ function AppShell({
                       setActiveWorkspace(ws.id)
                       setOpenPopover(null)
                     }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
-                      activeWorkspace === ws.id
-                        ? 'bg-[#1B47DB]/10 font-semibold text-[#1B47DB]'
-                        : 'text-[#232E32] hover:bg-[#EBEBEC]/70'
-                    }`}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${activeWorkspace === ws.id
+                      ? 'bg-[#1B47DB]/10 font-semibold text-[#1B47DB]'
+                      : 'text-[#232E32] hover:bg-[#EBEBEC]/70'
+                      }`}
                   >
                     <span>{ws.name}</span>
                     <span className="rounded bg-[#EBEBEC] px-1.5 py-0.5 text-[10px] font-semibold text-[#232E32]/60">
@@ -581,6 +612,16 @@ function AppShell({
             )}
           </div>
 
+          <div className="ml-1 flex items-center gap-2 rounded-full border border-[#232E32]/10 bg-[#EBEBEC]/40 py-1 pl-1 pr-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#1B47DB] to-[#6997E4] text-xs font-bold text-white">
+              {initial}
+            </div>
+            <div className="hidden text-left sm:block">
+              <p className="text-xs font-semibold leading-tight text-[#232E32]">
+                {displayName}
+              </p>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -602,9 +643,8 @@ function AppShell({
       <div className="flex flex-1">
         {/* Desktop Docked Left Sidebar */}
         <aside
-          className={`hidden shrink-0 border-r border-[#232E32]/10 bg-white transition-all duration-200 lg:block ${
-            isSidebarCollapsed ? 'w-[68px]' : 'w-[248px]'
-          }`}
+          className={`hidden shrink-0 border-r border-[#232E32]/10 bg-white transition-all duration-200 lg:block ${isSidebarCollapsed ? 'w-[68px]' : 'w-[248px]'
+            }`}
         >
           <div className="sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
             {renderSidebarContent(isSidebarCollapsed)}

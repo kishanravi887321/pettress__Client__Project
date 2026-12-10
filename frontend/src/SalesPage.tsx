@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { ChevronDown, Pencil, Phone, Plus, Receipt, X } from 'lucide-react'
 import AppShell from './components/AppShell'
+import { CardListSkeleton, Spinner } from './components/Loaders'
 import DateField from './DateField'
 import { formatDate, getDateAfter30Days } from './dates'
 import {
@@ -277,6 +278,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
 
   return (
     <AppShell
+      isSyncing={isLoading}
       onSearchChange={setSearchQuery}
       searchPlaceholder={`Search ${categoryInfo.title.toLowerCase()}...`}
       searchQuery={searchQuery}
@@ -300,16 +302,27 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
             <span className="text-xs font-semibold text-white/80 uppercase tracking-wider">
               Actual Sales Amount
             </span>
-            <strong className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl">
-              {currencyFormatter.format(summary.totalAmount)}
-            </strong>
-            <span className="mt-2 text-xs text-white/75 tabular-nums">
-              Collected: {currencyFormatter.format(summary.paidAmount)}
-              {' · '}Dues: {currencyFormatter.format(summary.totalDues)}
-            </span>
-            <span className="mt-1 text-xs text-white/75 tabular-nums">
-              Profit from fully paid sales: {currencyFormatter.format(summary.totalProfit)}
-            </span>
+            {isLoading ? (
+              <div role="status" aria-live="polite" className="mt-2 space-y-2">
+                <span className="block h-8 w-32 animate-pulse rounded-xl bg-white/25" />
+                <span className="block h-3 w-44 animate-pulse rounded bg-white/20" />
+                <span className="block h-3 w-40 animate-pulse rounded bg-white/15" />
+                <span className="sr-only">Loading sales summary…</span>
+              </div>
+            ) : (
+              <>
+                <strong className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl">
+                  {currencyFormatter.format(summary.totalAmount)}
+                </strong>
+                <span className="mt-2 text-xs text-white/75 tabular-nums">
+                  Collected: {currencyFormatter.format(summary.paidAmount)}
+                  {' · '}Dues: {currencyFormatter.format(summary.totalDues)}
+                </span>
+                <span className="mt-1 text-xs text-white/75 tabular-nums">
+                  Profit from fully paid sales: {currencyFormatter.format(summary.totalProfit)}
+                </span>
+              </>
+            )}
           </div>
         </section>
 
@@ -679,10 +692,11 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5] disabled:opacity-70"
                 >
+                  {isSaving && <Spinner className="h-3.5 w-3.5" />}
                   {isSaving
-                    ? 'Saving...'
+                    ? 'Saving…'
                     : editingSaleId
                       ? 'Update sale'
                       : 'Save sale'}
@@ -702,9 +716,11 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
           )}
 
           {isLoading ? (
-            <p className="mt-6 py-10 text-center text-sm text-[#232E32]/60">
-              Loading sales...
-            </p>
+            <CardListSkeleton
+              columnsClass="grid-cols-1 md:grid-cols-2"
+              count={4}
+              label="Loading sales…"
+            />
           ) : categorySales.length > 0 ? (
             <ul className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {categorySales.map((sale) => {

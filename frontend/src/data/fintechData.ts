@@ -1,4 +1,4 @@
-import type { Agent } from '../agents'
+import { bookingTypeLabels, type Agent } from '../agents'
 import type { ExpenseEntry } from '../expenses'
 import type { SaleEntry } from '../sales'
 
@@ -204,7 +204,7 @@ export const retentionCohorts: RetentionCohortPoint[] = [
 export const paymentFunnelStages: FunnelStage[] = [
   {
     id: 'initiated',
-    stage: 'Invoices & PNRs Initiated',
+    stage: 'Invoices & Booking References Initiated',
     count: 1840,
     amount: 2410000,
     conversionRate: 100,
@@ -251,8 +251,8 @@ export const baseDemoTransactions: FintechTransaction[] = [
   {
     id: 'txn-9048',
     reference: 'INV-2026-9048',
-    counterparty: 'Aarav Sharma · Rail Desk',
-    subtitle: 'Tatkal Batch · Mumbai Central → Ahmedabad',
+    counterparty: 'Aarav Sharma · Booking Desk',
+    subtitle: 'Urgent booking · Mumbai Central → Ahmedabad',
     category: 'rail',
     type: 'inflow',
     date: '2026-12-05',
@@ -310,9 +310,9 @@ export const baseDemoTransactions: FintechTransaction[] = [
   },
   {
     id: 'txn-9044',
-    reference: 'PNR-4829104',
+    reference: 'BK-4829104',
     counterparty: 'Meera Iyer · Southern Corridor',
-    subtitle: 'General Opening · Bengaluru → Chennai',
+    subtitle: 'Standard booking · Bengaluru → Chennai',
     category: 'rail',
     type: 'inflow',
     date: '2026-12-03',
@@ -370,9 +370,9 @@ export const baseDemoTransactions: FintechTransaction[] = [
   },
   {
     id: 'txn-9040',
-    reference: 'PNR-8821094',
+    reference: 'BK-8821094',
     counterparty: 'Rohan Deshmukh · VIP Desk',
-    subtitle: 'Premium Tatkal · Pune → New Delhi',
+    subtitle: 'Priority booking · Pune → New Delhi',
     category: 'rail',
     type: 'inflow',
     date: '2026-11-30',
@@ -387,7 +387,7 @@ export const baseDemoTransactions: FintechTransaction[] = [
     id: 'txn-9039',
     reference: 'SUB-2026-4398',
     counterparty: 'Vanshika Travels & Ops',
-    subtitle: 'RailSync Pro CRM · Quarterly Renewal',
+    subtitle: 'Business Suite CRM · Quarterly Renewal',
     category: 'software',
     type: 'inflow',
     date: '2026-11-29',
@@ -413,7 +413,7 @@ export function buildCombinedTransactions(
         id: `agent-rec-${rec.id}`,
         reference: rec.pnr,
         counterparty: agent.name,
-        subtitle: `${rec.quota} · ${rec.from} → ${rec.to}`,
+        subtitle: `${bookingTypeLabels[rec.quota]} · ${rec.from} → ${rec.to}`,
         category: 'rail',
         type: 'inflow',
         date: rec.bookingDate,

@@ -1,6 +1,9 @@
-const apiBaseUrl = import.meta.env.DEV
-  ? 'http://localhost:5000/api/v1'
-  : 'https://backend-ten-sand-42.vercel.app/api/v1'
+// const apiBaseUrl = import.meta.env.DEV
+//   ? import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:5000/api/v1'
+//   : import.meta.env.VITE_API_BASE_URL_PRODUCTION?.trim()
+//     || 'http://52.64.20.244:5000/api/v1'
+
+const apiBaseUrl = 'http://52.64.20.244:5000/api/v1'
 
 export type GoogleUser = {
   email: string

@@ -57,12 +57,23 @@ The Express app connects to MongoDB on request and reuses the connection while
 the serverless instance remains warm. `PORT` is only used by the local HTTP
 server and does not need to be set on Vercel.
 
-The frontend API base URL is selected in `frontend/src/services/auth.api.ts`:
-Vite development builds use `http://localhost:5000/api/v1`, and production
-builds use `https://backend-ten-sand-42.vercel.app/api/v1`. The Google OAuth web
-client ID is configured in `frontend/src/LoginPage.tsx`. Redeploy the frontend
-after changing either production value. Add the frontend's local and deployed
-origins to the Google OAuth client's authorized JavaScript origins.
+The frontend API base URL is selected in `frontend/src/services/auth.api.ts`.
+Vite development builds default to `http://localhost:5000/api/v1`, and
+production builds default to `http://52.64.20.244:5000/api/v1`. Set
+`VITE_API_BASE_URL_PRODUCTION` in the frontend production build environment to
+override the production default. `VITE_API_BASE_URL` only configures development
+builds, so a local `.env` value cannot accidentally direct production requests
+to localhost. Redeploy/rebuild the frontend after changing the production URL.
+The Google OAuth web client ID is configured in `frontend/src/LoginPage.tsx`.
+Add the frontend's local and deployed origins to the Google OAuth client's
+authorized JavaScript origins.
+
+The EC2 API URL above uses plain HTTP. It will not work from a frontend served
+over HTTPS because browsers block insecure API requests from secure pages. For
+an HTTPS frontend, configure HTTPS for the API (preferably with a domain and
+TLS certificate) and set `VITE_API_BASE_URL_PRODUCTION` to that HTTPS URL. Also
+set the backend's `CORS_ORIGIN` to the exact frontend origin and allow inbound
+API traffic through the EC2 security group.
 
 ## Current application scope
 

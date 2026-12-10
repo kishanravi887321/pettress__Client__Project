@@ -2,6 +2,7 @@ import {
   createAgent,
   createAgentRecord,
   deleteAgent,
+  deleteAgentRecord,
   getAgentSummary,
   listAgentRecords,
   listAgents,
@@ -56,6 +57,15 @@ export async function putAgentRecord(req, res) {
     req.body,
   );
   res.status(200).json({ data: { record } });
+}
+
+export async function removeAgentRecord(req, res) {
+  await deleteAgentRecord(
+    req.auth.email,
+    req.params.agentId,
+    req.params.recordId,
+  );
+  res.status(204).end();
 }
 
 export async function putAgent(req, res) {

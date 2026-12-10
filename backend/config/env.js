@@ -1,7 +1,7 @@
 import 'dotenv/config';
 
 const nodeEnv = process.env.NODE_ENV ?? 'development';
-const port = Number(process.env.PORT ?? 5000);
+const port = Number(process.env.PORT ?? 64321);
 const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
 const configuredCorsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
   .split(',')

@@ -185,6 +185,78 @@ test('agent records are assigned an ID by the server when created', async () => 
   }
 });
 
+test('booking deletion is scoped to the owning agent and removes the matching embedded record', async () => {
+  const originalAgentUpdate = Agent.findOneAndUpdate;
+  const agentId = '0123456789abcdef01234567';
+  let filter;
+  let update;
+  Agent.findOneAndUpdate = (nextFilter, nextUpdate) => {
+    filter = nextFilter;
+    update = nextUpdate;
+    return {
+      select() {
+        return this;
+      },
+      async lean() {
+        return { _id: agentId };
+      },
+    };
+  };
+
+  try {
+    const tokenPair = await generateTokenPair({
+      _id: 'test-user-id',
+      email: 'account@example.com',
+    });
+    const response = await fetch(
+      `${baseUrl}/api/v1/agents/${agentId}/records/booking-record-1`,
+      {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${tokenPair.accessToken}` },
+      },
+    );
+
+    assert.equal(response.status, 204);
+    assert.deepEqual(filter, {
+      _id: agentId,
+      ownerEmail: 'account@example.com',
+      'records.id': 'booking-record-1',
+    });
+    assert.deepEqual(update, { $pull: { records: { id: 'booking-record-1' } } });
+  } finally {
+    Agent.findOneAndUpdate = originalAgentUpdate;
+  }
+});
+
+test('agent deletion permanently removes the owned agent and embedded bookings', async () => {
+  const originalAgentDelete = Agent.deleteOne;
+  const agentId = '0123456789abcdef01234567';
+  let filter;
+  Agent.deleteOne = async (nextFilter) => {
+    filter = nextFilter;
+    return { deletedCount: 1 };
+  };
+
+  try {
+    const tokenPair = await generateTokenPair({
+      _id: 'test-user-id',
+      email: 'account@example.com',
+    });
+    const response = await fetch(`${baseUrl}/api/v1/agents/${agentId}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${tokenPair.accessToken}` },
+    });
+
+    assert.equal(response.status, 204);
+    assert.deepEqual(filter, {
+      _id: agentId,
+      ownerEmail: 'account@example.com',
+    });
+  } finally {
+    Agent.deleteOne = originalAgentDelete;
+  }
+});
+
 test('agent updates calculate journey dues, profit, and payment status on the server', async () => {
   const originalAgentUpdate = Agent.findOneAndUpdate;
   let agentUpdate;
@@ -570,6 +642,55 @@ test('commerce updates records using both record ID and verified owner email', a
   } finally {
     Sale.findOneAndUpdate = originalSaleUpdate;
     Expense.findOneAndUpdate = originalExpenseUpdate;
+  }
+});
+
+test('commerce deletion removes sales and expenses only for the verified owner', async () => {
+  const originalSaleDelete = Sale.deleteOne;
+  const originalExpenseDelete = Expense.deleteOne;
+  const saleId = '0123456789abcdef01234567';
+  const expenseId = 'abcdef0123456789abcdef01';
+  let saleFilter;
+  let expenseFilter;
+  Sale.deleteOne = async (filter) => {
+    saleFilter = filter;
+    return { deletedCount: 1 };
+  };
+  Expense.deleteOne = async (filter) => {
+    expenseFilter = filter;
+    return { deletedCount: 1 };
+  };
+
+  try {
+    const tokenPair = await generateTokenPair({
+      _id: 'test-user-id',
+      email: 'account@example.com',
+    });
+    const headers = { authorization: `Bearer ${tokenPair.accessToken}` };
+    const [saleResponse, expenseResponse] = await Promise.all([
+      fetch(`${baseUrl}/api/v1/sales/${saleId}`, {
+        method: 'DELETE',
+        headers,
+      }),
+      fetch(`${baseUrl}/api/v1/expenses/${expenseId}`, {
+        method: 'DELETE',
+        headers,
+      }),
+    ]);
+
+    assert.equal(saleResponse.status, 204);
+    assert.equal(expenseResponse.status, 204);
+    assert.deepEqual(saleFilter, {
+      _id: saleId,
+      ownerEmail: 'account@example.com',
+    });
+    assert.deepEqual(expenseFilter, {
+      _id: expenseId,
+      ownerEmail: 'account@example.com',
+    });
+  } finally {
+    Sale.deleteOne = originalSaleDelete;
+    Expense.deleteOne = originalExpenseDelete;
   }
 });
 

@@ -11,6 +11,7 @@ const corsOrigins = [...new Set([
   ...configuredCorsOrigins,
   'https://frontend-alpha-nine-1o117d4rt4.vercel.app',
   'https://www.hisabpro.online',
+  'https://hisabpro.online',
   'https://ticket-theta-neon.vercel.app',
   'http://52.64.20.244:5173/',
   'http://test.hisabpro.online:5173',

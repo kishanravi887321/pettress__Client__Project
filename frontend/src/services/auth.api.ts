@@ -3,8 +3,8 @@
 //   : import.meta.env.VITE_API_BASE_URL_PRODUCTION?.trim()
 //     || 'http://52.64.20.244:5000/api/v1'
 
-// const apiBaseUrl = 'http://52.64.20.244:5000/api/v1'
-const apiBaseUrl = 'http://localhost:5000/api/v1'
+const apiBaseUrl = 'http://52.64.20.244:5000/api/v1'
+// const apiBaseUrl = 'http://localhost:5000/api/v1'
 
 export type GoogleUser = {
   email: string

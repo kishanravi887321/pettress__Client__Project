@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Download, FileText, Trash2, UploadCloud } from 'lucide-react'
 import AppShell from './components/AppShell'
+import { CardListSkeleton, Spinner } from './components/Loaders'
 import { formatDate } from './dates'
 import {
   deleteManagedFile,
@@ -31,6 +32,7 @@ function FilesPage() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
+  const [busyFileId, setBusyFileId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
@@ -87,6 +89,7 @@ function FilesPage() {
   }
 
   async function handleDownload(file: ManagedFile) {
+    setBusyFileId(file.id)
     try {
       const storedFile = await getManagedFile(file.id)
       if (!storedFile) {
@@ -104,6 +107,8 @@ function FilesPage() {
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
     } catch {
       setNotice('Unable to download this file from browser storage.')
+    } finally {
+      setBusyFileId(null)
     }
   }
 
@@ -112,6 +117,7 @@ function FilesPage() {
       return
     }
 
+    setBusyFileId(file.id)
     try {
       await deleteManagedFile(file.id)
       setFiles((currentFiles) =>
@@ -120,6 +126,8 @@ function FilesPage() {
       setNotice('File deleted.')
     } catch {
       setNotice('Unable to delete this file from browser storage.')
+    } finally {
+      setBusyFileId(null)
     }
   }
 
@@ -129,6 +137,7 @@ function FilesPage() {
 
   return (
     <AppShell
+      isSyncing={isLoading || isSaving || busyFileId !== null}
       onSearchChange={setSearchQuery}
       searchPlaceholder="Search documents by filename..."
       searchQuery={searchQuery}
@@ -142,7 +151,7 @@ function FilesPage() {
             Documents & Files
           </h1>
           <p className="mt-1 text-sm text-[#232E32]/60">
-            Upload, download, and manage invoices, PNRs, and verification files in browser storage.
+            Upload, download, and manage invoices, booking references, and verification files in browser storage.
           </p>
         </section>
 
@@ -181,6 +190,7 @@ function FilesPage() {
               type="submit"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#1B47DB] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1539B5] disabled:opacity-50"
             >
+              {isSaving && <Spinner className="h-3.5 w-3.5" />}
               {isSaving ? 'Uploading…' : 'Upload files'}
             </button>
           </form>
@@ -207,9 +217,11 @@ function FilesPage() {
             </div>
 
             {isLoading ? (
-              <p className="py-8 text-center text-sm text-[#232E32]/55">
-                Loading files…
-              </p>
+              <CardListSkeleton
+                columnsClass="grid-cols-1"
+                count={3}
+                label="Loading files…"
+              />
             ) : visibleFiles.length > 0 ? (
               <ul className="divide-y divide-[#232E32]/8 rounded-2xl border border-[#232E32]/8">
                 {visibleFiles.map((file) => (
@@ -234,16 +246,22 @@ function FilesPage() {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
+                        disabled={busyFileId === file.id}
                         onClick={() => void handleDownload(file)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#232E32]/12 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#232E32] hover:border-[#1B47DB] hover:text-[#1B47DB]"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#232E32]/12 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#232E32] hover:border-[#1B47DB] hover:text-[#1B47DB] disabled:opacity-50"
                       >
-                        <Download className="h-3.5 w-3.5" />
+                        {busyFileId === file.id ? (
+                          <Spinner className="h-3.5 w-3.5" />
+                        ) : (
+                          <Download className="h-3.5 w-3.5" />
+                        )}
                         Download
                       </button>
                       <button
                         type="button"
+                        disabled={busyFileId === file.id}
                         onClick={() => void handleDelete(file)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#B26552]/25 bg-[#B26552]/10 px-3.5 py-1.5 text-xs font-semibold text-[#B26552] hover:bg-[#B26552]/20"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#B26552]/25 bg-[#B26552]/10 px-3.5 py-1.5 text-xs font-semibold text-[#B26552] hover:bg-[#B26552]/20 disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Delete

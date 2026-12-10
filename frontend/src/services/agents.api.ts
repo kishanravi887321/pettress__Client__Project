@@ -184,7 +184,7 @@ export async function listAgentRecords(
     throw new Error(getErrorMessage(payload))
   }
   if (!isRecord(payload) || !isRecord(payload.data) || !isAgentRecordPage(payload.data)) {
-    throw new Error('The server returned invalid journey record data.')
+    throw new Error('The server returned invalid booking record data.')
   }
 
   return payload.data
@@ -224,7 +224,7 @@ async function saveAgentRecord(
     throw new Error(getErrorMessage(payload))
   }
   if (!isRecord(payload) || !isRecord(payload.data) || !isAgentRecord(payload.data.record)) {
-    throw new Error('The server returned invalid journey record data.')
+    throw new Error('The server returned invalid booking record data.')
   }
 
   return payload.data.record

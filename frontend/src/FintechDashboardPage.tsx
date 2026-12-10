@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import AppShell from './components/AppShell'
+import { SkeletonBlock, Spinner, TableSkeletonRows } from './components/Loaders'
 import DateField from './DateField'
 import type { Agent } from './agents'
 import type { ExpenseEntry } from './expenses'
@@ -38,7 +39,7 @@ import {
 import { calculateCommerceFinancials } from './services/commerceCalculations'
 
 const categoryLabels: Record<Exclude<ChannelFilter, 'all'>, string> = {
-  rail: 'Rail & PNR',
+  rail: 'Bookings',
   software: 'Software',
   vps: 'VPS Cloud',
   ip: 'IP Network',
@@ -506,8 +507,9 @@ function FintechDashboardPage() {
 
   return (
     <AppShell
+      isSyncing={isFinancialSummaryLoading}
       onSearchChange={handleSearchChange}
-      searchPlaceholder="Search PNRs, invoices, agents, or methods..."
+      searchPlaceholder="Search booking references, invoices, agents, or methods..."
       searchQuery={searchQuery}
     >
       <div className="space-y-4 lg:space-y-5">
@@ -518,14 +520,14 @@ function FintechDashboardPage() {
               <div className="flex items-center gap-2">
                 <span className="inline-flex h-2 w-2 rounded-full bg-[#1B47DB]" />
                 <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/50 uppercase">
-                  Rail Booking & Operations
+                  Booking & Business Operations
                 </p>
               </div>
               <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#232E32] sm:text-[28px]">
-                Train Booking Dashboard
+                Business Operations Dashboard
               </h1>
               <p className="mt-1 text-sm text-[#232E32]/60">
-                Track train bookings, agent journeys, product sales, and payment dues in one place.
+                Manage bookings, agents, product sales, expenses, and payment dues in one place.
               </p>
             </div>
 
@@ -567,7 +569,7 @@ function FintechDashboardPage() {
               {(
                 [
                   { id: 'all', label: 'All Channels' },
-                  { id: 'rail', label: 'Rail & PNR' },
+                  { id: 'rail', label: 'Bookings' },
                   { id: 'software', label: 'Software' },
                   { id: 'vps', label: 'VPS Cloud' },
                   { id: 'ip', label: 'IP Network' },
@@ -701,14 +703,22 @@ function FintechDashboardPage() {
               </a>
             </div>
             <div className="mt-4">
-                <p className="text-2xl font-bold tracking-tight tabular-nums sm:text-[26px] 2xl:text-[30px]">
-                  {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.grossRevenue)}
-                </p>
-                <p className="mt-0.5 text-xs text-white/75 tabular-nums">
-                  {isFinancialSummaryLoading
-                    ? 'Loading your account records'
-                    : 'Bookings and product costs'}
-                </p>
+              {isFinancialSummaryLoading ? (
+                <div role="status" aria-live="polite" className="space-y-2 py-1">
+                  <span className="block h-8 w-32 animate-pulse rounded-xl bg-white/25" />
+                  <span className="block h-3 w-36 animate-pulse rounded bg-white/20" />
+                  <span className="sr-only">Loading total revenue…</span>
+                </div>
+              ) : (
+                <>
+                  <p className="text-2xl font-bold tracking-tight tabular-nums sm:text-[26px] 2xl:text-[30px]">
+                    {formatCurrency(kpiSummary.grossRevenue)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-white/75 tabular-nums">
+                    Bookings and product costs
+                  </p>
+                </>
+              )}
             </div>
             <div className="mt-4 flex items-center gap-2">
               <span className="text-xs text-white/75">Live records · selected period</span>
@@ -729,12 +739,24 @@ function FintechDashboardPage() {
               </a>
             </div>
             <div className="mt-4">
-                <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
-                  {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.totalSales)}
-                </p>
-                <p className="mt-0.5 text-xs text-[#232E32]/55">
-                  Software, VPS, and IP sales
-                </p>
+              {isFinancialSummaryLoading ? (
+                <div role="status" aria-live="polite" className="space-y-2 py-1">
+                  <SkeletonBlock className="h-8 w-28" />
+                  <p className="mt-0.5 text-xs text-[#232E32]/55">
+                    Software, VPS, and IP sales
+                  </p>
+                  <span className="sr-only">Loading total sales…</span>
+                </div>
+              ) : (
+                <>
+                  <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
+                    {formatCurrency(kpiSummary.totalSales)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#232E32]/55">
+                    Software, VPS, and IP sales
+                  </p>
+                </>
+              )}
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
               <TrendingUp className="h-3.5 w-3.5 text-[#1B47DB]" />
@@ -756,12 +778,24 @@ function FintechDashboardPage() {
               </a>
             </div>
             <div className="mt-4">
-                <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
-                  {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.totalExpenses)}
-                </p>
-                <p className="mt-0.5 text-xs text-[#232E32]/55">
-                  Recorded expense entries
-                </p>
+              {isFinancialSummaryLoading ? (
+                <div role="status" aria-live="polite" className="space-y-2 py-1">
+                  <SkeletonBlock className="h-8 w-28" />
+                  <p className="mt-0.5 text-xs text-[#232E32]/55">
+                    Recorded expense entries
+                  </p>
+                  <span className="sr-only">Loading total expenses…</span>
+                </div>
+              ) : (
+                <>
+                  <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
+                    {formatCurrency(kpiSummary.totalExpenses)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#232E32]/55">
+                    Recorded expense entries
+                  </p>
+                </>
+              )}
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
               <ArrowDownRight className="h-3.5 w-3.5 text-[#B26552]" />
@@ -787,12 +821,24 @@ function FintechDashboardPage() {
               </a>
             </div>
             <div className="mt-4">
-                <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
-                  {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.netProfit)}
-                </p>
-                <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                  Paid rail and product profit − expenses
-                </p>
+              {isFinancialSummaryLoading ? (
+                <div role="status" aria-live="polite" className="space-y-2 py-1">
+                  <SkeletonBlock className="h-8 w-28" />
+                  <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
+                    Paid booking and product profit − expenses
+                  </p>
+                  <span className="sr-only">Loading total profit…</span>
+                </div>
+              ) : (
+                <>
+                  <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
+                    {formatCurrency(kpiSummary.netProfit)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
+                    Paid booking and product profit − expenses
+                  </p>
+                </>
+              )}
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
               Calculated from live records
@@ -817,12 +863,22 @@ function FintechDashboardPage() {
               </button>
             </div>
             <div className="mt-4">
-                <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
-                  {isFinancialSummaryLoading ? 'Loading...' : formatCurrency(kpiSummary.pendingDues)}
-                </p>
-                <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
-                  {isFinancialSummaryLoading ? 'Loading records' : `${kpiSummary.dueCount} outstanding records · all dates`}
-                </p>
+              {isFinancialSummaryLoading ? (
+                <div role="status" aria-live="polite" className="space-y-2 py-1">
+                  <SkeletonBlock className="h-8 w-28" />
+                  <SkeletonBlock className="h-3 w-40" />
+                  <span className="sr-only">Loading pending dues…</span>
+                </div>
+              ) : (
+                <>
+                  <p className="text-2xl font-bold tracking-tight text-[#232E32] tabular-nums sm:text-[26px] 2xl:text-[30px]">
+                    {formatCurrency(kpiSummary.pendingDues)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#232E32]/55 tabular-nums">
+                    {kpiSummary.dueCount} outstanding records · all dates
+                  </p>
+                </>
+              )}
             </div>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#232E32]/55">
               Bookings, sales, and expenses
@@ -841,7 +897,7 @@ function FintechDashboardPage() {
                 Bookings, Sales & Payments
               </h2>
               <p className="text-xs text-[#232E32]/55">
-                Rail PNRs, software, VPS, and IP sales or expense records
+                Booking, software, VPS, and IP sales or expense records
                 {' '}({filteredTransactions.length} entries) · {statusFilter === 'remaining'
                   ? 'Outstanding balances · all dates'
                   : timeframeRangeLabel}
@@ -929,14 +985,11 @@ function FintechDashboardPage() {
               </thead>
               <tbody className="divide-y divide-[#232E32]/6 text-sm">
                 {isLiveDataLoading ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="py-10 text-center text-sm text-[#232E32]/55"
-                    >
-                      Loading live records...
-                    </td>
-                  </tr>
+                  <TableSkeletonRows
+                    columns={7}
+                    label="Loading live booking and payment records…"
+                    rows={5}
+                  />
                 ) : paginatedTransactions.length > 0 ? (
                   paginatedTransactions.map((txn) => (
                     <tr
@@ -1278,7 +1331,7 @@ function FintechDashboardPage() {
                   onChange={(e) => setEntryItemName(e.target.value)}
                   placeholder={
                     entryCategory === 'software'
-                      ? 'RailSync Pro License'
+                      ? 'Business Suite Pro License'
                       : 'Series IND-MUM-08'
                   }
                   className="h-10 w-full rounded-xl border border-[#232E32]/12 px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
@@ -1368,17 +1421,19 @@ function FintechDashboardPage() {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={isQuickSaving}
                   onClick={() => setIsQuickAddOpen(false)}
-                  className="rounded-full border border-[#232E32]/15 px-4 py-2 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC]"
+                  className="rounded-full border border-[#232E32]/15 px-4 py-2 text-xs font-semibold text-[#232E32] hover:bg-[#EBEBEC] disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isQuickSaving}
-                  className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5] disabled:opacity-70"
                 >
-                  {isQuickSaving ? 'Saving...' : 'Save Sale'}
+                  {isQuickSaving && <Spinner className="h-3.5 w-3.5" />}
+                  {isQuickSaving ? 'Saving…' : 'Save Sale'}
                 </button>
               </div>
             </form>

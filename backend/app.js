@@ -22,6 +22,7 @@ app.use(helmet({
 }));
 app.use(cors({
   credentials: true,
+  maxAge: 600,
   origin(origin, callback) {
     if (!origin || env.corsOrigins.includes(origin)) {
       return callback(null, true);

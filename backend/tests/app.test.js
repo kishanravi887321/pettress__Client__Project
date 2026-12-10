@@ -49,6 +49,20 @@ test('CORS rejects origins outside the configured allowlist', async () => {
   assert.equal(body.error.message, 'Origin is not allowed by CORS.');
 });
 
+test('CORS preflight responses are cached by the browser', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/sales`, {
+    method: 'OPTIONS',
+    headers: {
+      origin: 'http://localhost:5173',
+      'access-control-request-method': 'GET',
+      'access-control-request-headers': 'authorization',
+    },
+  });
+
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-max-age'), '600');
+});
+
 test('unknown routes return a consistent not-found response', async () => {
   const response = await fetch(`${baseUrl}/api/v1/unknown`);
   const body = await response.json();

@@ -458,16 +458,23 @@ function FintechDashboardPage() {
     try {
       const savedSale = await createSale(nextEntry)
       setSales((currentSales) => [savedSale, ...currentSales])
-      setIsCommerceSummaryLoading(true)
+      if (
+        savedSale.date >= activeStartDate
+        && savedSale.date <= activeEndDate
+        && (channel === 'all' || savedSale.category === channel)
+      ) {
+        setSalesSummary((current) => ({
+          ...current,
+          totalRecords: current.totalRecords + 1,
+          totalAmount: current.totalAmount + savedSale.actualAmount,
+          totalCostAmount: current.totalCostAmount + (savedSale.costAmount ?? 0),
+          paidAmount: current.paidAmount + savedSale.paidAmount,
+          totalDues: current.totalDues + savedSale.dues,
+          dueRecords: current.dueRecords + (savedSale.dues > 0 ? 1 : 0),
+          totalProfit: current.totalProfit + (savedSale.profit ?? 0),
+        }))
+      }
       setCommerceSummaryLoadError('')
-      const summary = await loadCommerceSummaries(
-        { startDate: activeStartDate, endDate: activeEndDate },
-        channel,
-      )
-      setSalesSummary(summary.sales)
-      setExpensesSummary(summary.expenses)
-      setCommerceSummaryLoadError(summary.error)
-      setIsCommerceSummaryLoading(false)
       setEntryCustomer('')
       setEntryPhone('')
       setEntryItemName('')
@@ -476,6 +483,20 @@ function FintechDashboardPage() {
       setEntryPaid('')
       setEntryNotice('')
       setIsQuickAddOpen(false)
+      void loadCommerceSummaries(
+        { startDate: activeStartDate, endDate: activeEndDate },
+        channel,
+      ).then((summary) => {
+        setSalesSummary(summary.sales)
+        setExpensesSummary(summary.expenses)
+        setCommerceSummaryLoadError(summary.error)
+      }).catch((error: unknown) => {
+        setCommerceSummaryLoadError(
+          error instanceof Error
+            ? `Sale saved, but its summary could not be refreshed: ${error.message}`
+            : 'Sale saved, but its summary could not be refreshed.',
+        )
+      })
     } catch (error) {
       setEntryNotice(error instanceof Error ? error.message : 'Unable to save this sale.')
     } finally {

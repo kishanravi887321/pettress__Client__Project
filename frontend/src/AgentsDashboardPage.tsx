@@ -2,7 +2,13 @@ import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, ChevronDown, Phone, Plus, Users, X } from 'lucide-react'
 import AppShell from './components/AppShell'
-import type { AgentRecordPage, AgentSummary } from './agents'
+import {
+  CardListSkeleton,
+  SkeletonBlock,
+  Spinner,
+  TableSkeletonRows,
+} from './components/Loaders'
+import { bookingTypeLabels, type AgentRecordPage, type AgentSummary } from './agents'
 import { formatDate } from './dates'
 import {
   createAgent,
@@ -92,7 +98,7 @@ function AgentsDashboardPage() {
       setExpandedRecords((current) => ({ ...current, [agentId]: page }))
     } catch (error) {
       setRecordLoadError(
-        error instanceof Error ? error.message : 'Unable to load journey records.',
+        error instanceof Error ? error.message : 'Unable to load booking records.',
       )
     } finally {
       setLoadingRecordAgentId(null)
@@ -142,6 +148,7 @@ function AgentsDashboardPage() {
 
   return (
     <AppShell
+      isSyncing={isLoading || loadingRecordAgentId !== null}
       onSearchChange={setSearchQuery}
       searchPlaceholder="Search agents by name or phone..."
       searchQuery={searchQuery}
@@ -158,7 +165,7 @@ function AgentsDashboardPage() {
                 Your Agents
               </h1>
               <p className="mt-1 text-sm text-[#232E32]/60">
-                Manage agent contacts, journey PNRs, and outstanding payments in one place.
+                Manage agent contacts, bookings, and outstanding payments in one place.
               </p>
             </div>
             <button
@@ -187,25 +194,37 @@ function AgentsDashboardPage() {
           <div className="mt-5 grid grid-cols-1 gap-3 border-t border-[#232E32]/8 pt-4 sm:grid-cols-3">
             <div className="rounded-2xl bg-[#EBEBEC]/60 p-4">
               <p className="text-xs font-medium text-[#232E32]/60">Total Agents</p>
-              <p className="mt-1 text-2xl font-bold text-[#232E32] tabular-nums">
-                {agents.length}
-              </p>
+              {isLoading ? (
+                <SkeletonBlock className="mt-2 h-7 w-14" />
+              ) : (
+                <p className="mt-1 text-2xl font-bold text-[#232E32] tabular-nums">
+                  {agents.length}
+                </p>
+              )}
             </div>
             <div className="rounded-2xl bg-[#94B5E3]/20 p-4">
               <p className="text-xs font-medium text-[#232E32]/60">
-                Recorded PNR Volume
+                Recorded Booking Volume
               </p>
-              <p className="mt-1 text-2xl font-bold text-[#1B47DB] tabular-nums">
-                {currencyFormatter.format(summary.totalVolume)}
-              </p>
+              {isLoading ? (
+                <SkeletonBlock className="mt-2 h-7 w-28" />
+              ) : (
+                <p className="mt-1 text-2xl font-bold text-[#1B47DB] tabular-nums">
+                  {currencyFormatter.format(summary.totalVolume)}
+                </p>
+              )}
             </div>
             <div className="rounded-2xl bg-[#B26552]/12 p-4">
               <p className="text-xs font-medium text-[#232E32]/60">
                 Pending Agent Dues
               </p>
-              <p className="mt-1 text-2xl font-bold text-[#B26552] tabular-nums">
-                {currencyFormatter.format(summary.totalDues)}
-              </p>
+              {isLoading ? (
+                <SkeletonBlock className="mt-2 h-7 w-24" />
+              ) : (
+                <p className="mt-1 text-2xl font-bold text-[#B26552] tabular-nums">
+                  {currencyFormatter.format(summary.totalDues)}
+                </p>
+              )}
             </div>
           </div>
         </section>
@@ -265,10 +284,14 @@ function AgentsDashboardPage() {
               <button
                 type="submit"
                 disabled={isSaving || isLoading}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#1B47DB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1539B5]"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#1B47DB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1539B5] disabled:opacity-70"
               >
-                <Plus className="h-4 w-4" />
-                {isSaving ? 'Saving...' : 'Save Agent'}
+                {isSaving ? (
+                  <Spinner className="h-4 w-4" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                {isSaving ? 'Saving…' : 'Save Agent'}
               </button>
             </form>
             {notice && (
@@ -298,9 +321,26 @@ function AgentsDashboardPage() {
           </div>
 
           {isLoading ? (
-            <p className="py-12 text-center text-sm text-[#232E32]/60">
-              Loading agents...
-            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-[#232E32]/8 text-[11px] font-bold tracking-[0.08em] text-[#232E32]/45 uppercase">
+                    <th className="pb-3 pr-4">Agent Name</th>
+                    <th className="pb-3 pr-4">Phone Number</th>
+                    <th className="pb-3 pr-4">Bookings</th>
+                    <th className="pb-3 pr-4">Open Dues</th>
+                    <th className="pb-3 text-right">Profile</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#232E32]/6 text-sm">
+                  <TableSkeletonRows
+                    columns={5}
+                    label="Loading agents…"
+                    rows={4}
+                  />
+                </tbody>
+              </table>
+            </div>
           ) : notice && agents.length === 0 ? (
             <p
               aria-live="polite"
@@ -316,7 +356,7 @@ function AgentsDashboardPage() {
                   <tr className="border-b border-[#232E32]/8 text-[11px] font-bold tracking-[0.08em] text-[#232E32]/45 uppercase">
                     <th className="pb-3 pr-4">Agent Name</th>
                     <th className="pb-3 pr-4">Phone Number</th>
-                    <th className="pb-3 pr-4">Journeys</th>
+                    <th className="pb-3 pr-4">Bookings</th>
                     <th className="pb-3 pr-4">Open Dues</th>
                     <th className="pb-3 text-right">Profile</th>
                   </tr>
@@ -384,9 +424,11 @@ function AgentsDashboardPage() {
                         <tr id={`agent-records-${agent.id}`} hidden={expandedAgentId !== agent.id}>
                           <td colSpan={5} className="bg-[#EBEBEC]/25 px-4 py-4">
                             {loadingRecordAgentId === agent.id ? (
-                              <p className="text-xs text-[#232E32]/60">
-                                Loading journey records...
-                              </p>
+                              <CardListSkeleton
+                                columnsClass="grid-cols-1 sm:grid-cols-2"
+                                count={2}
+                                label="Loading booking records…"
+                              />
                             ) : recordLoadError ? (
                               <p role="alert" className="text-xs font-medium text-[#B26552]">
                                 {recordLoadError}
@@ -401,7 +443,7 @@ function AgentsDashboardPage() {
                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                       <div>
                                         <p className="text-xs font-bold text-[#232E32]">
-                                          PNR {record.pnr}
+                                          Reference {record.pnr}
                                         </p>
                                         <p className="mt-1 flex items-center gap-1 text-xs text-[#232E32]/70">
                                           {record.from}
@@ -415,15 +457,15 @@ function AgentsDashboardPage() {
                                     </div>
                                     <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-[#232E32]/8 pt-3 text-xs sm:grid-cols-3">
                                       <div>
-                                        <dt className="text-[#232E32]/55">Passengers</dt>
+                                        <dt className="text-[#232E32]/55">People</dt>
                                         <dd className="mt-0.5 font-semibold text-[#232E32]">
                                           {record.passengerCount}
                                         </dd>
                                       </div>
                                       <div>
-                                        <dt className="text-[#232E32]/55">Quota</dt>
+                                        <dt className="text-[#232E32]/55">Booking type</dt>
                                         <dd className="mt-0.5 font-semibold text-[#232E32]">
-                                          {record.quota}
+                                          {bookingTypeLabels[record.quota]}
                                         </dd>
                                       </div>
                                       <div>
@@ -433,7 +475,7 @@ function AgentsDashboardPage() {
                                         </dd>
                                       </div>
                                       <div>
-                                        <dt className="text-[#232E32]/55">Fare</dt>
+                                        <dt className="text-[#232E32]/55">Base cost</dt>
                                         <dd className="mt-0.5 font-semibold text-[#232E32] tabular-nums">
                                           {currencyFormatter.format(record.farePrice)}
                                         </dd>
@@ -476,18 +518,18 @@ function AgentsDashboardPage() {
                                 {recordPage.totalRecords > recordPage.records.length && (
                                   <p className="text-xs text-[#232E32]/60 sm:col-span-2">
                                     Showing the first {recordPage.records.length} of{' '}
-                                    {recordPage.totalRecords} journeys. Open the profile to
+                                    {recordPage.totalRecords} bookings. Open the profile to
                                     browse all pages.
                                   </p>
                                 )}
                               </div>
                             ) : recordPage ? (
                               <p className="text-xs text-[#232E32]/60">
-                                No journey records have been added for this agent yet.
+                                No booking records have been added for this agent yet.
                               </p>
                             ) : (
                               <p className="text-xs text-[#232E32]/60">
-                                Journey records are unavailable.
+                                Booking records are unavailable.
                               </p>
                             )}
                           </td>
@@ -513,7 +555,7 @@ function AgentsDashboardPage() {
           )}
 
           <p className="mt-4 border-t border-[#232E32]/8 pt-3 text-xs text-[#232E32]/45">
-            Agent contacts and journey records are saved to your account.
+            Agent contacts and booking records are saved to your account.
           </p>
         </section>
       </div>

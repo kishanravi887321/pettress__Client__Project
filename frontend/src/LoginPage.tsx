@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { GoogleLogin, GoogleOAuthProvider, type CredentialResponse } from '@react-oauth/google'
 import { CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react'
+import { Spinner } from './components/Loaders'
 import { loginUpdateByGoogle } from './services/auth.api'
 
 const currentYear = new Date().getFullYear()
@@ -35,7 +36,7 @@ function LoginPage() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[#EBEBEC] p-4 sm:p-6">
       <section
-        aria-label="TrainInfo Portal sign in"
+        aria-label="Business Desk Rale sign in"
         className="grid w-full max-w-[1040px] grid-cols-1 overflow-hidden rounded-[28px] border border-[#232E32]/8 bg-white shadow-[0_24px_60px_-20px_rgba(35,46,50,0.16)] lg:grid-cols-12"
       >
         {/* Left Feature Panel */}
@@ -46,19 +47,19 @@ function LoginPage() {
                 <Sparkles className="h-5 w-5" />
               </div>
               <span className="text-xl font-bold tracking-tight">
-                Train<span className="text-[#94B5E3]">Info</span>
+                Business Desk Rale
               </span>
             </div>
 
             <div className="mt-10">
               <p className="text-[11px] font-bold tracking-[0.16em] text-[#94B5E3] uppercase">
-                Rail Booking & Agent Management
+                Bookings & Agent Management
               </p>
               <h2 className="mt-2 text-2xl font-bold leading-snug tracking-tight sm:text-[28px]">
-                Manage train bookings and agent records in one place.
+                Manage bookings, agents, and business records in one place.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-white/75">
-                Track train journeys, PNRs, agent contacts, and payments due in one workspace.
+                Track bookings, agent contacts, sales, expenses, and payments in one workspace.
               </p>
             </div>
           </div>
@@ -70,11 +71,11 @@ function LoginPage() {
             <ul className="mt-3 space-y-2.5 text-sm text-white/90">
               <li className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#94B5E3]" />
-                Train booking and payment tracking
+                Booking and payment tracking
               </li>
               <li className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#94B5E3]" />
-                Agent directory and journey PNR records
+                Agent directory and booking records
               </li>
               <li className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#94B5E3]" />
@@ -122,9 +123,14 @@ function LoginPage() {
               )}
 
               {isSigningIn && (
-                <p aria-live="polite" className="text-center text-sm text-[#232E32]/60" role="status">
-                  Signing in...
-                </p>
+                <div
+                  aria-live="polite"
+                  role="status"
+                  className="mx-auto flex w-fit items-center gap-2 rounded-full border border-[#1B47DB]/18 bg-[#1B47DB]/8 px-4 py-2 text-xs font-semibold text-[#1B47DB]"
+                >
+                  <Spinner className="h-3.5 w-3.5" />
+                  <span>Verifying Google credentials…</span>
+                </div>
               )}
               {notice && (
                 <p
@@ -144,7 +150,7 @@ function LoginPage() {
           </div>
 
           <footer className="mx-auto mt-8 flex w-full max-w-md items-center justify-between border-t border-[#232E32]/8 pt-4 text-xs text-[#232E32]/45">
-            <span>© {currentYear} TrainInfo</span>
+            <span>© {currentYear} Business Desk Rale</span>
             <span>For authorized users</span>
           </footer>
         </section>

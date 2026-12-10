@@ -2,6 +2,14 @@ export type PaymentMethod = 'Cash' | 'UPI' | 'Bank transfer' | 'Card' | 'Other'
 export type PaymentStatus = 'paid' | 'remaining'
 export type JourneyQuota = 'Tatkal' | 'Premium Tatkal' | 'General (Opening)' | 'Counter' | 'VIP'
 
+export const bookingTypeLabels: Record<JourneyQuota, string> = {
+  Tatkal: 'Urgent',
+  'Premium Tatkal': 'Priority',
+  'General (Opening)': 'Standard',
+  Counter: 'Counter',
+  VIP: 'VIP',
+}
+
 export type AgentRecord = {
   id: string
   bookingDate: string

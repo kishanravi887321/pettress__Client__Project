@@ -11,14 +11,20 @@ import {
   X,
 } from 'lucide-react'
 import AppShell from './components/AppShell'
+import {
+  AgentProfileSkeleton,
+  CardListSkeleton,
+  Spinner,
+} from './components/Loaders'
 import DateField from './DateField'
 import { formatDate } from './dates'
-import type {
-  AgentRecord,
-  AgentSummary,
-  JourneyQuota,
-  NewAgentRecord,
-  PaymentMethod,
+import {
+  bookingTypeLabels,
+  type AgentRecord,
+  type AgentSummary,
+  type JourneyQuota,
+  type NewAgentRecord,
+  type PaymentMethod,
 } from './agents'
 import {
   createAgentRecord,
@@ -60,7 +66,7 @@ const journeyQuotas: JourneyQuota[] = [
   'VIP',
 ]
 const financialInputFields = [
-  { field: 'farePrice', label: 'Fare price' },
+  { field: 'farePrice', label: 'Base cost' },
   { field: 'totalAmount', label: 'Total amount' },
   { field: 'paymentReceived', label: 'Payment received' },
 ] as const
@@ -179,7 +185,7 @@ function AgentDetailsPage() {
       .catch((error: unknown) => {
         if (isMounted) {
           setNotice(
-            error instanceof Error ? error.message : 'Unable to load journey records.',
+            error instanceof Error ? error.message : 'Unable to load booking records.',
           )
         }
       })
@@ -247,7 +253,7 @@ function AgentDetailsPage() {
 
     const passengerCount = Number(recordForm.passengerCount)
     if (!Number.isInteger(passengerCount) || passengerCount < 1) {
-      setNotice('Enter a passenger count of at least one.')
+      setNotice('Number of people must be at least one.')
       return
     }
 
@@ -268,7 +274,7 @@ function AgentDetailsPage() {
       return
     }
     if (financialAmounts.farePrice > financialAmounts.totalAmount) {
-      setNotice('Fare price cannot exceed total amount.')
+      setNotice('Base cost cannot exceed total amount.')
       return
     }
     if (financialAmounts.paymentReceived > financialAmounts.totalAmount) {
@@ -321,14 +327,14 @@ function AgentDetailsPage() {
       setLoadedRecordsKey(`${agent.id}:${targetPage}:${quotaFilter}`)
       closeRecordForm()
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Unable to save this journey.')
+      setNotice(error instanceof Error ? error.message : 'Unable to save this booking.')
     } finally {
       setIsSaving(false)
     }
   }
 
   return (
-    <AppShell>
+    <AppShell isSyncing={isLoading || isRecordsLoading}>
       <div className="space-y-4 lg:space-y-5">
         <Link
           to="/agents"
@@ -339,9 +345,7 @@ function AgentDetailsPage() {
         </Link>
 
         {isLoading ? (
-          <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-8 text-center shadow-sm">
-            <p className="text-sm text-[#232E32]/60">Loading agent...</p>
-          </section>
+          <AgentProfileSkeleton />
         ) : !agent && notice ? (
           <section
             aria-live="polite"
@@ -397,15 +401,15 @@ function AgentDetailsPage() {
               </div>
             </section>
 
-            {/* Journey Records Card */}
+            {/* Booking Records Card */}
             <section className="rounded-[24px] border border-[#232E32]/8 bg-white p-5 shadow-[0_6px_24px_rgba(35,46,50,0.04)] sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-bold tracking-[0.14em] text-[#232E32]/45 uppercase">
-                    Journeys & Payments
+                    Bookings & Payments
                   </p>
                   <h2 className="text-lg font-bold text-[#232E32]">
-                    Journey records
+                    Booking records
                   </h2>
                 </div>
                 <button
@@ -426,8 +430,8 @@ function AgentDetailsPage() {
                   <div className="mb-4 flex items-center justify-between">
                     <h3 className="text-base font-bold text-[#232E32]">
                       {editingRecordId
-                        ? 'Update journey record'
-                        : 'Add journey record'}
+                        ? 'Update booking record'
+                        : 'Add booking record'}
                     </h3>
                     <button
                       type="button"
@@ -451,7 +455,7 @@ function AgentDetailsPage() {
                         className="text-xs font-semibold text-[#232E32]/75"
                         htmlFor="recordPnr"
                       >
-                        PNR
+                        Reference number
                       </label>
                       <input
                         autoComplete="off"
@@ -460,7 +464,7 @@ function AgentDetailsPage() {
                         onChange={(event) =>
                           updateRecordForm('pnr', event.target.value)
                         }
-                        placeholder="Enter PNR"
+                        placeholder="Enter booking reference"
                         required
                         value={recordForm.pnr}
                         className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
@@ -471,7 +475,7 @@ function AgentDetailsPage() {
                         className="text-xs font-semibold text-[#232E32]/75"
                         htmlFor="recordFrom"
                       >
-                        From
+                        Origin
                       </label>
                       <input
                         id="recordFrom"
@@ -479,7 +483,7 @@ function AgentDetailsPage() {
                         onChange={(event) =>
                           updateRecordForm('from', event.target.value)
                         }
-                        placeholder="Departure station"
+                        placeholder="Enter origin"
                         required
                         value={recordForm.from}
                         className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
@@ -490,7 +494,7 @@ function AgentDetailsPage() {
                         className="text-xs font-semibold text-[#232E32]/75"
                         htmlFor="recordTo"
                       >
-                        To
+                        Destination
                       </label>
                       <input
                         id="recordTo"
@@ -498,7 +502,7 @@ function AgentDetailsPage() {
                         onChange={(event) =>
                           updateRecordForm('to', event.target.value)
                         }
-                        placeholder="Destination station"
+                        placeholder="Enter destination"
                         required
                         value={recordForm.to}
                         className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
@@ -509,7 +513,7 @@ function AgentDetailsPage() {
                         className="text-xs font-semibold text-[#232E32]/75"
                         htmlFor="recordPassengerCount"
                       >
-                        Number of passengers
+                        Number of people
                       </label>
                       <input
                         id="recordPassengerCount"
@@ -529,7 +533,7 @@ function AgentDetailsPage() {
                         className="text-xs font-semibold text-[#232E32]/75"
                         htmlFor="recordQuota"
                       >
-                        Quota
+                        Booking type
                       </label>
                       <select
                         id="recordQuota"
@@ -547,7 +551,7 @@ function AgentDetailsPage() {
                       >
                         {journeyQuotas.map((quota) => (
                           <option key={quota} value={quota}>
-                            {quota}
+                            {bookingTypeLabels[quota]}
                           </option>
                         ))}
                       </select>
@@ -646,7 +650,7 @@ function AgentDetailsPage() {
                   </div>
 
                   <p className="mt-3 text-xs text-[#232E32]/55">
-                    Remaining dues and profit are calculated automatically. Fare price
+                    Remaining dues and profit are calculated automatically. Base cost
                     and payment received cannot exceed the total amount.
                   </p>
                   {notice && (
@@ -662,10 +666,11 @@ function AgentDetailsPage() {
                     <button
                       type="submit"
                       disabled={isSaving}
-                      className="rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5]"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#1B47DB] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1539B5] disabled:opacity-70"
                     >
+                      {isSaving && <Spinner className="h-3.5 w-3.5" />}
                       {isSaving
-                        ? 'Saving...'
+                        ? 'Saving…'
                         : editingRecordId
                           ? 'Update record'
                           : 'Save record'}
@@ -675,11 +680,11 @@ function AgentDetailsPage() {
               )}
 
               <div
-                aria-label="Filter journey records by quota"
+                aria-label="Filter booking records by type"
                 className="mt-5 flex flex-wrap items-center gap-1.5"
               >
                 <span className="mr-1 text-xs font-semibold text-[#232E32]/55">
-                  Quota:
+                  Booking type:
                 </span>
                 {(['all', ...journeyQuotas] as const).map((quota) => (
                   <button
@@ -696,15 +701,17 @@ function AgentDetailsPage() {
                         : 'bg-[#EBEBEC]/75 text-[#232E32]/70 hover:bg-[#EBEBEC] hover:text-[#232E32]'
                     }`}
                   >
-                    {quota === 'all' ? 'All' : quota}
+                    {quota === 'all' ? 'All' : bookingTypeLabels[quota]}
                   </button>
                 ))}
               </div>
 
               {isRecordsLoading ? (
-                <p className="mt-6 py-10 text-center text-sm text-[#232E32]/60">
-                  Loading journey records...
-                </p>
+                <CardListSkeleton
+                  columnsClass="grid-cols-1"
+                  count={3}
+                  label="Loading booking records…"
+                />
               ) : agent.totalRecords > 0 ? (
                 totalFilteredRecords > 0 ? (
                   <div className="mt-4 grid grid-cols-1 gap-2.5">
@@ -732,7 +739,7 @@ function AgentDetailsPage() {
                               <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                 <div className="min-w-0">
                                   <span className="text-[10px] font-bold tracking-wider text-[#232E32]/45 uppercase">
-                                    PNR
+                                    Reference
                                   </span>
                                   <p className="truncate text-sm font-bold text-[#232E32]">
                                     {record.pnr}
@@ -751,7 +758,7 @@ function AgentDetailsPage() {
                                     {formatDate(record.bookingDate)}
                                   </time>
                                   <span className="rounded-full bg-[#C6C3D7]/40 px-2.5 py-1 font-semibold text-[#232E32]">
-                                    {record.quota}
+                                    {bookingTypeLabels[record.quota]}
                                   </span>
                                   <span className="font-bold text-[#232E32] tabular-nums">
                                     {formatAmount(record.totalAmount)}
@@ -781,7 +788,7 @@ function AgentDetailsPage() {
                             </button>
                             <button
                               type="button"
-                              aria-label={`Edit PNR ${record.pnr}`}
+                              aria-label={`Edit booking reference ${record.pnr}`}
                               onClick={() => editRecord(record)}
                               className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#232E32]/12 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#232E32] hover:border-[#1B47DB] hover:text-[#1B47DB] sm:px-3"
                             >
@@ -799,8 +806,8 @@ function AgentDetailsPage() {
                               <span className="rounded-full bg-white px-2.5 py-1 font-medium text-[#232E32]/70">
                                 {record.passengerCount}{' '}
                                 {record.passengerCount === 1
-                                  ? 'passenger'
-                                  : 'passengers'}
+                                  ? 'person'
+                                  : 'people'}
                               </span>
                               <span className="rounded-full bg-white px-2.5 py-1 font-medium text-[#232E32]/70">
                                 {record.paymentMethod}
@@ -836,20 +843,20 @@ function AgentDetailsPage() {
                 ) : (
                   <div className="mt-6 rounded-2xl border border-dashed border-[#232E32]/15 py-8 text-center">
                     <h3 className="text-sm font-bold text-[#232E32]">
-                      No journeys for this quota
+                      No bookings for this type
                     </h3>
                     <p className="mt-1 text-xs text-[#232E32]/60">
-                      Choose another quota or select All to view every journey.
+                      Choose another booking type or select All to view every booking.
                     </p>
                   </div>
                 )
               ) : (
                 <div className="mt-6 rounded-2xl border border-dashed border-[#232E32]/15 py-10 text-center">
                   <h3 className="text-sm font-bold text-[#232E32]">
-                    No journey records yet
+                    No booking records yet
                   </h3>
                   <p className="mt-1 text-xs text-[#232E32]/60">
-                    Add a PNR to keep this agent’s journey and payment details together.
+                    Add a booking reference to keep booking and payment details together.
                   </p>
                 </div>
               )}
@@ -859,7 +866,7 @@ function AgentDetailsPage() {
                   <p className="text-xs text-[#232E32]/55">
                     Showing {(recordPage - 1) * pageSize + 1}–
                     {Math.min(recordPage * pageSize, totalFilteredRecords)} of{' '}
-                    {totalFilteredRecords} journeys
+                    {totalFilteredRecords} bookings
                   </p>
                   <div className="flex items-center gap-2">
                     <button
@@ -886,7 +893,7 @@ function AgentDetailsPage() {
               )}
 
               <p className="mt-4 text-xs text-[#232E32]/45">
-                Journey records are saved to your account.
+                Booking records are saved to your account.
               </p>
             </section>
           </>

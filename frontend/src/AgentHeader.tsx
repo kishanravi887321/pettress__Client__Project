@@ -43,7 +43,7 @@ function AgentHeader() {
 
   return (
     <aside aria-label="Workspace navigation" className="agents-sidebar">
-      <Link aria-label="Train Info agents" className="agents-brand" to="/dashboard">
+      <Link aria-label="Business Desk Rale dashboard" className="agents-brand" to="/dashboard">
         <span className="agents-brand-mark" aria-hidden="true">
           <svg viewBox="0 0 32 32" fill="none">
             <path d="M16 3.5c-5.8 0-9.5 2.2-9.5 7v9c0 3.3 2.6 5.5 6 5.5h7c3.4 0 6-2.2 6-5.5v-9c0-4.8-3.7-7-9.5-7Z" stroke="currentColor" strokeWidth="1.8" />
@@ -51,7 +51,7 @@ function AgentHeader() {
             <path d="M10 7.5h12" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
           </svg>
         </span>
-        <span className="agents-brand-name">Train<span>Info</span></span>
+        <span className="agents-brand-name">Business Desk Rale</span>
       </Link>
 
       <p className="agents-sidebar-label">WORKSPACE</p>
@@ -125,7 +125,7 @@ function AgentHeader() {
       <div className="agents-sidebar-bottom">
         <div className="agents-account">
           <span aria-hidden="true" className="agents-avatar">{initial}</span>
-          <span className="agents-account-email">{email || 'Train Info user'}</span>
+          <span className="agents-account-email">{email || 'Business Desk Rale user'}</span>
         </div>
         <button className="agents-sign-out" onClick={handleSignOut} type="button">
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">

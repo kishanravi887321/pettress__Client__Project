@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import { ChevronDown, Pencil, Phone, Plus, Receipt, X } from 'lucide-react'
+import { ChevronDown, Pencil, Phone, Plus, Receipt, Trash2, X } from 'lucide-react'
 import AppShell from './components/AppShell'
 import { CardListSkeleton, Spinner } from './components/Loaders'
 import DateField from './DateField'
@@ -12,6 +12,7 @@ import {
 } from './sales'
 import {
   createSale,
+  deleteSale,
   getSalesSummary,
   listSales,
   updateSale,
@@ -78,6 +79,7 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
   })
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
+  const [deletingSaleId, setDeletingSaleId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [customerName, setCustomerName] = useState('')
@@ -273,6 +275,38 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
       setNotice(error instanceof Error ? error.message : 'Unable to save this sale.')
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  async function handleDeleteSale(sale: SaleEntry) {
+    const itemLabel = sale.category === 'software' ? sale.name : sale.series
+    if (!window.confirm(
+      `Permanently delete the sale for ${sale.customerName} (${itemLabel})? This cannot be undone.`,
+    )) {
+      return
+    }
+
+    setDeletingSaleId(sale.id)
+    setNotice('')
+    try {
+      await deleteSale(sale.id)
+      setSales((currentSales) =>
+        currentSales.filter((currentSale) => currentSale.id !== sale.id),
+      )
+      setExpandedSaleId((currentId) => currentId === sale.id ? null : currentId)
+      try {
+        setSummary(await getSalesSummary({ category }))
+      } catch (error) {
+        setNotice(
+          error instanceof Error
+            ? `Sale deleted, but its summary could not be refreshed: ${error.message}`
+            : 'Sale deleted, but its summary could not be refreshed.',
+        )
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Unable to delete this sale.')
+    } finally {
+      setDeletingSaleId(null)
     }
   }
 
@@ -777,6 +811,16 @@ function SaleCategoryPage({ category }: { category: SaleCategory }) {
                       >
                         <Pencil className="h-3 w-3" />
                         Edit
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete sale for ${sale.customerName}`}
+                        disabled={deletingSaleId === sale.id}
+                        onClick={() => void handleDeleteSale(sale)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B26552]/25 bg-white px-3 py-1.5 text-xs font-semibold text-[#B26552] hover:border-[#B26552] hover:bg-[#B26552]/5 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Trash2 aria-hidden="true" className="h-3 w-3" />
+                        Delete
                       </button>
                     </div>
 

@@ -1,6 +1,15 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ArrowUpRight, ChevronDown, Phone, Plus, Users, X } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronDown,
+  Phone,
+  Plus,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react'
 import AppShell from './components/AppShell'
 import {
   CardListSkeleton,
@@ -12,6 +21,7 @@ import { bookingTypeLabels, type AgentRecordPage, type AgentSummary } from './ag
 import { formatDate } from './dates'
 import {
   createAgent,
+  deleteAgent,
   listAgentRecords,
   listAgentSummaries,
 } from './services/agents.api'
@@ -26,6 +36,7 @@ function AgentsDashboardPage() {
   const [agents, setAgents] = useState<AgentSummary[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
+  const [deletingAgentId, setDeletingAgentId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -143,6 +154,36 @@ function AgentsDashboardPage() {
       setNotice(error instanceof Error ? error.message : 'Unable to save this agent.')
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  async function handleDeleteAgent(agent: AgentSummary) {
+    const bookingDescription = agent.totalRecords === 1
+      ? 'its 1 booking record'
+      : `its ${agent.totalRecords} booking records`
+    if (!window.confirm(
+      `Permanently delete ${agent.name} and ${bookingDescription}? This cannot be undone.`,
+    )) {
+      return
+    }
+
+    setDeletingAgentId(agent.id)
+    setNotice('')
+    try {
+      await deleteAgent(agent.id)
+      setAgents((currentAgents) =>
+        currentAgents.filter((currentAgent) => currentAgent.id !== agent.id),
+      )
+      setExpandedRecords((currentRecords) => {
+        const nextRecords = { ...currentRecords }
+        delete nextRecords[agent.id]
+        return nextRecords
+      })
+      setExpandedAgentId((currentId) => currentId === agent.id ? null : currentId)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Unable to delete this agent.')
+    } finally {
+      setDeletingAgentId(null)
     }
   }
 
@@ -411,14 +452,26 @@ function AgentsDashboardPage() {
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 text-right">
-                            <Link
-                              to={`/agents/${agent.id}`}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-[#232E32]/12 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
-                            >
-                              View details
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            </Link>
+                          <td className="py-3.5">
+                            <div className="flex items-center justify-end gap-2">
+                              <Link
+                                to={`/agents/${agent.id}`}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#232E32]/12 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#232E32] transition-colors hover:border-[#1B47DB] hover:text-[#1B47DB]"
+                              >
+                                View details
+                                <ArrowUpRight className="h-3.5 w-3.5" />
+                              </Link>
+                              <button
+                                type="button"
+                                aria-label={`Delete ${agent.name} and all associated bookings`}
+                                disabled={deletingAgentId === agent.id}
+                                onClick={() => void handleDeleteAgent(agent)}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#B26552]/25 bg-white px-3 py-1.5 text-xs font-semibold text-[#B26552] transition-colors hover:border-[#B26552] hover:bg-[#B26552]/5 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                                Delete
+                              </button>
+                            </div>
                           </td>
                         </tr>
                         <tr id={`agent-records-${agent.id}`} hidden={expandedAgentId !== agent.id}>

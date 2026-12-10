@@ -238,6 +238,22 @@ async function updateEntry<T>(
   return payload.data[responseKey]
 }
 
+async function deleteEntry(
+  path: string,
+  id: string,
+  errorFallback: string,
+): Promise<void> {
+  const response = await authenticatedApiFetch(
+    `${path}/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  )
+
+  if (!response.ok) {
+    const payload = await readPayload(response)
+    throw new Error(getErrorMessage(payload, errorFallback))
+  }
+}
+
 export function listSales(): Promise<SaleEntry[]> {
   return listEntries('/sales', 'sales', isSaleEntry, 'Unable to load sales.')
 }
@@ -261,6 +277,10 @@ export function updateSale(id: string, sale: NewSaleEntry): Promise<SaleEntry> {
     isSaleEntry,
     'Unable to update this sale.',
   )
+}
+
+export function deleteSale(id: string): Promise<void> {
+  return deleteEntry('/sales', id, 'Unable to delete this sale.')
 }
 
 export function listExpenses(): Promise<ExpenseEntry[]> {
@@ -295,4 +315,8 @@ export function updateExpense(
     isExpenseEntry,
     'Unable to update this expense.',
   )
+}
+
+export function deleteExpense(id: string): Promise<void> {
+  return deleteEntry('/expenses', id, 'Unable to delete this expense.')
 }

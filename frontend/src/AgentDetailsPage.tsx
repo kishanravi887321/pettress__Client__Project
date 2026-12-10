@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Pencil,
   Plus,
+  Trash2,
   X,
 } from 'lucide-react'
 import AppShell from './components/AppShell'
@@ -28,6 +29,7 @@ import {
 } from './agents'
 import {
   createAgentRecord,
+  deleteAgentRecord,
   getAgentSummary,
   listAgentRecords,
   updateAgentRecord,
@@ -122,6 +124,7 @@ function AgentDetailsPage() {
   const [loadedAgentId, setLoadedAgentId] = useState<string | null>(null)
   const [loadedRecordsKey, setLoadedRecordsKey] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [deletingRecordId, setDeletingRecordId] = useState<string | null>(null)
   const [recordPage, setRecordPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [totalFilteredRecords, setTotalFilteredRecords] = useState(0)
@@ -330,6 +333,56 @@ function AgentDetailsPage() {
       setNotice(error instanceof Error ? error.message : 'Unable to save this booking.')
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  async function handleDeleteRecord(record: AgentRecord) {
+    if (!agent) {
+      return
+    }
+    if (!window.confirm(
+      `Permanently delete booking reference ${record.pnr}? This cannot be undone.`,
+    )) {
+      return
+    }
+
+    setDeletingRecordId(record.id)
+    setNotice('')
+    let deletionCompleted = false
+    try {
+      await deleteAgentRecord(agent.id, record.id)
+      deletionCompleted = true
+      const targetPage = records.length === 1 && recordPage > 1
+        ? recordPage - 1
+        : recordPage
+      setRecords((currentRecords) =>
+        currentRecords.filter((currentRecord) => currentRecord.id !== record.id),
+      )
+      setTotalFilteredRecords((count) => Math.max(0, count - 1))
+      setRecordPage(targetPage)
+
+      const [updatedAgent, updatedPage] = await Promise.all([
+        getAgentSummary(agent.id),
+        listAgentRecords(agent.id, { page: targetPage, quota: quotaFilter }),
+      ])
+      setSavedAgent(updatedAgent)
+      setLoadedAgentId(agent.id)
+      setRecords(updatedPage.records)
+      setPageSize(updatedPage.pageSize)
+      setTotalFilteredRecords(updatedPage.totalRecords)
+      setTotalPages(updatedPage.totalPages)
+      setLoadedRecordsKey(`${agent.id}:${targetPage}:${quotaFilter}`)
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : 'Unable to delete this booking.'
+      setNotice(
+        deletionCompleted
+          ? `Booking deleted, but refreshed data could not be loaded: ${message}`
+          : message,
+      )
+    } finally {
+      setDeletingRecordId(null)
     }
   }
 
@@ -549,11 +602,18 @@ function AgentDetailsPage() {
                         value={recordForm.quota}
                         className="h-10 rounded-xl border border-[#232E32]/12 bg-white px-3 text-sm text-[#232E32] focus:border-[#1B47DB] focus:outline-none"
                       >
-                        {journeyQuotas.map((quota) => (
+                        {journeyQuotas
+                          .filter(
+                            (quota) =>
+                              quota !== 'Premium Tatkal'
+                              || (editingRecordId !== null
+                                && recordForm.quota === quota),
+                          )
+                          .map((quota) => (
                           <option key={quota} value={quota}>
                             {bookingTypeLabels[quota]}
                           </option>
-                        ))}
+                          ))}
                       </select>
                     </div>
                     {financialInputFields.map(({ field, label }) => (
@@ -794,6 +854,16 @@ function AgentDetailsPage() {
                             >
                               <Pencil className="h-3 w-3" />
                               <span className="hidden sm:inline">Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete booking reference ${record.pnr}`}
+                              disabled={deletingRecordId === record.id}
+                              onClick={() => void handleDeleteRecord(record)}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B26552]/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#B26552] hover:border-[#B26552] hover:bg-[#B26552]/5 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
+                            >
+                              <Trash2 aria-hidden="true" className="h-3 w-3" />
+                              <span className="hidden sm:inline">Delete</span>
                             </button>
                           </div>
 

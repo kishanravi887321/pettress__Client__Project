@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Activity,
   Bell,
   ChevronDown,
   ChevronRight,
@@ -71,8 +70,8 @@ const notificationsList = [
 ] as const
 
 const workspaces = [
-  { id: 'finops-prod', name: 'TrainInfo · FinOps Prod', region: 'IN-WEST' },
-  { id: 'rail-desk', name: 'Rail & Tatkal Desk', region: 'CORRIDOR-01' },
+  { id: 'finops-prod', name: 'Business Desk Rale · Operations', region: 'IN-WEST' },
+  { id: 'rail-desk', name: 'Booking Operations', region: 'BUSINESS-01' },
   { id: 'cloud-infra', name: 'VPS & IP Infrastructure', region: 'SGP-MUM' },
 ] as const
 
@@ -80,7 +79,7 @@ function AppShell({
   children,
   searchQuery,
   onSearchChange,
-  searchPlaceholder = 'Search resources, PNRs, agents, or invoices...',
+  searchPlaceholder = 'Search resources, booking references, agents, or invoices...',
   onExportCsv,
   isSyncing = false,
 }: AppShellProps) {
@@ -106,7 +105,7 @@ function AppShell({
     () => activeCategory,
   )
 
-  const email = sessionStorage.getItem(userEmailKey) || 'joshi.kumar@traininfo.in'
+  const email = sessionStorage.getItem(userEmailKey) || 'Account user'
   const displayName = email.includes('@')
     ? email
       .split('@')[0]
@@ -364,34 +363,17 @@ function AppShell({
         </div>
       </div>
 
-      {/* Bottom GCP-style Status & Collapse Rail Footer */}
+      {/* Sidebar Footer */}
       <div className="border-t border-[#232E32]/8 p-2.5 space-y-2">
-        {!collapsed && (
-          <div className="bg-dark-mesh rounded-xl p-3.5 text-white">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#94B5E3]">
-                <Activity className="h-3.5 w-3.5" />
-                Live Sync
-              </span>
-              <span className="h-2 w-2 rounded-full bg-[#6997E4] shadow-[0_0_8px_#6997E4]" />
-            </div>
-            <p className="mt-1.5 text-xs font-semibold text-white">
-              Q4 Settlement Cycle
-            </p>
-            <p className="mt-0.5 text-[11px] text-white/65">
-              94.2% ledger reconciled
-            </p>
-            {onExportCsv && (
-              <button
-                type="button"
-                onClick={onExportCsv}
-                className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#1B47DB] px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#6997E4]"
-              >
-                <Download className="h-3 w-3" />
-                Export CSV
-              </button>
-            )}
-          </div>
+        {!collapsed && onExportCsv && (
+          <button
+            type="button"
+            onClick={onExportCsv}
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#232E32]/10 bg-white px-2.5 text-[11px] font-semibold text-[#232E32]/70 transition-colors hover:bg-[#EBEBEC] hover:text-[#232E32]"
+          >
+            <Download className="h-3 w-3" />
+            Export CSV
+          </button>
         )}
 
         <button
@@ -424,7 +406,7 @@ function AppShell({
           className={`hidden h-9 w-full items-center lg:flex ${collapsed ? 'justify-center px-2' : 'justify-between px-3'
             } rounded-lg border border-[#232E32]/10 bg-[#EBEBEC]/40 text-xs font-semibold text-[#232E32]/70 transition-colors hover:bg-[#EBEBEC] hover:text-[#232E32]`}
         >
-          {!collapsed && <span>Collapse rail</span>}
+          {!collapsed && <span>Collapse sidebar</span>}
           {collapsed ? (
             <PanelLeftOpen className="h-4 w-4" />
           ) : (
@@ -465,7 +447,7 @@ function AppShell({
               <Sparkles className="h-4 w-4" />
             </div>
             <span className="hidden text-[15px] font-bold tracking-tight text-[#232E32] sm:inline">
-              Train<span className="text-[#1B47DB]">Info</span>
+              Business Desk Rale
             </span>
           </Link>
 
@@ -563,7 +545,7 @@ function AppShell({
                   </button>
                 </div>
                 <p className="text-xs leading-relaxed text-[#232E32]/65">
-                  All rail booking desks and VPS/IP billing pipelines are synced and operating normally.
+                  All booking workspaces and VPS/IP billing pipelines are synced and operating normally.
                 </p>
               </div>
             )}
@@ -665,7 +647,7 @@ function AppShell({
                     <Sparkles className="h-4 w-4" />
                   </div>
                   <span className="text-[15px] font-bold text-[#232E32]">
-                    Train<span className="text-[#1B47DB]">Info</span>
+                    Business Desk Rale
                   </span>
                 </div>
                 <button

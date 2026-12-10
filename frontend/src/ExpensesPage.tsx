@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import { ChevronDown, Pencil, Plus, Wallet, X } from 'lucide-react'
+import { ChevronDown, Pencil, Plus, Trash2, Wallet, X } from 'lucide-react'
 import AppShell from './components/AppShell'
 import { CardListSkeleton, Spinner } from './components/Loaders'
 import DateField from './DateField'
@@ -12,6 +12,7 @@ import {
 } from './expenses'
 import {
   createExpense,
+  deleteExpense,
   getExpensesSummary,
   listExpenses,
   updateExpense,
@@ -79,6 +80,7 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
   })
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
+  const [deletingExpenseId, setDeletingExpenseId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [date, setDate] = useState(getLocalDateValue)
@@ -246,6 +248,38 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
       setNotice(error instanceof Error ? error.message : 'Unable to save this expense.')
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  async function handleDeleteExpense(expense: ExpenseEntry) {
+    const itemLabel = expense.category === 'software' ? expense.name : expense.series
+    if (!window.confirm(
+      `Permanently delete the ${itemLabel} expense? This cannot be undone.`,
+    )) {
+      return
+    }
+
+    setDeletingExpenseId(expense.id)
+    setNotice('')
+    try {
+      await deleteExpense(expense.id)
+      setExpenses((currentExpenses) =>
+        currentExpenses.filter((currentExpense) => currentExpense.id !== expense.id),
+      )
+      setExpandedExpenseId((currentId) => currentId === expense.id ? null : currentId)
+      try {
+        setSummary(await getExpensesSummary({ category }))
+      } catch (error) {
+        setNotice(
+          error instanceof Error
+            ? `Expense deleted, but its summary could not be refreshed: ${error.message}`
+            : 'Expense deleted, but its summary could not be refreshed.',
+        )
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Unable to delete this expense.')
+    } finally {
+      setDeletingExpenseId(null)
     }
   }
 
@@ -631,6 +665,16 @@ function ExpenseCategoryPage({ category }: { category: ExpenseCategory }) {
                       >
                         <Pencil className="h-3 w-3" />
                         Edit
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${expense.category === 'software' ? expense.name : expense.series} expense`}
+                        disabled={deletingExpenseId === expense.id}
+                        onClick={() => void handleDeleteExpense(expense)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B26552]/25 bg-white px-3 py-1.5 text-xs font-semibold text-[#B26552] hover:border-[#B26552] hover:bg-[#B26552]/5 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Trash2 aria-hidden="true" className="h-3 w-3" />
+                        Delete
                       </button>
                     </div>
                     <div

@@ -27,12 +27,13 @@ async function start() {
 
     server.once('error', onError);
     server.once('listening', onListening);
-    server.listen(env.port);
+    server.listen(env.port, '127.0.0.1');
   });
 
   console.info(JSON.stringify({
     level: 'info',
-    message: 'Server listening.',
+    message: `Server listening on http://127.0.0.1:${env.port}`,
+    host: '127.0.0.1',
     port: env.port,
     environment: env.nodeEnv,
   }));

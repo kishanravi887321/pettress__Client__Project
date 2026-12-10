@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { Expense } from '../models/expense.model.js';
 import { Sale } from '../models/sale.model.js';
 import { AppError } from '../utils/AppError.js';
+import { appCache } from '../utils/memoryCache.js';
 
 const categories = ['software', 'vps', 'ip'];
 
@@ -226,90 +227,97 @@ function getModel(type) {
 }
 
 export async function listCommerceRecords(type, ownerEmail) {
-  const Model = getModel(type);
-  const records = await Model.find({ ownerEmail })
-    .sort({ date: -1, _id: -1 })
-    .select('-ownerEmail')
-    .lean();
+  return appCache.getOrSet(`commerce:${type}:${ownerEmail}:list`, async () => {
+    const Model = getModel(type);
+    const records = await Model.find({ ownerEmail })
+      .sort({ date: -1, _id: -1 })
+      .select('-ownerEmail')
+      .lean();
 
-  return records.map((record) => toRecordResponse(record, type));
+    return records.map((record) => toRecordResponse(record, type));
+  });
 }
 
-export async function getCommerceSummary(type, ownerEmail, filters) {
-  const Model = getModel(type);
-  const amountExpression = type === 'sale'
-    ? { $ifNull: ['$actualAmount', '$totalAmount'] }
-    : '$totalAmount';
-  const duesAmountExpression = type === 'sale'
-    ? { $ifNull: ['$costAmount', amountExpression] }
-    : amountExpression;
-  const totalProfitExpression = type === 'sale'
-    ? {
-      $sum: {
-        $cond: [
-          {
-            $and: [
-              { $isNumber: '$costAmount' },
-              { $eq: ['$paidAmount', '$costAmount'] },
-            ],
-          },
-          {
-            $round: [
-              { $subtract: ['$paidAmount', amountExpression] },
-              2,
-            ],
-          },
-          0,
-        ],
-      },
-    }
-    : { $sum: 0 };
-  const totalCostAmountExpression = type === 'sale'
-    ? { $sum: '$costAmount' }
-    : { $sum: 0 };
-  const [summary] = await Model.aggregate([
-    { $match: getSummaryMatch(ownerEmail, filters) },
-    {
-      $group: {
-        _id: null,
-        totalRecords: { $sum: 1 },
-        totalAmount: { $sum: amountExpression },
-        totalCostAmount: totalCostAmountExpression,
-        paidAmount: { $sum: '$paidAmount' },
-        totalDues: {
-          $sum: {
-            $round: [
-              {
-                $cond: [
-                  { $gt: [{ $subtract: [duesAmountExpression, '$paidAmount'] }, 0] },
-                  { $subtract: [duesAmountExpression, '$paidAmount'] },
-                  0,
-                ],
-              },
-              2,
-            ],
-          },
-        },
-        dueRecords: {
-          $sum: {
-            $cond: [{ $lt: ['$paidAmount', duesAmountExpression] }, 1, 0],
-          },
-        },
-        totalProfit: totalProfitExpression,
-      },
-    },
-    { $project: { _id: 0 } },
-  ]);
+export async function getCommerceSummary(type, ownerEmail, filters = {}) {
+  const match = getSummaryMatch(ownerEmail, filters);
+  const cacheKey = `commerce:${type}:${ownerEmail}:summary:${filters.category ?? 'all'}:${filters.startDate ?? ''}:${filters.endDate ?? ''}`;
 
-  return summary ?? {
-    totalRecords: 0,
-    totalAmount: 0,
-    totalCostAmount: 0,
-    paidAmount: 0,
-    totalDues: 0,
-    dueRecords: 0,
-    totalProfit: 0,
-  };
+  return appCache.getOrSet(cacheKey, async () => {
+    const Model = getModel(type);
+    const amountExpression = type === 'sale'
+      ? { $ifNull: ['$actualAmount', '$totalAmount'] }
+      : '$totalAmount';
+    const duesAmountExpression = type === 'sale'
+      ? { $ifNull: ['$costAmount', amountExpression] }
+      : amountExpression;
+    const totalProfitExpression = type === 'sale'
+      ? {
+        $sum: {
+          $cond: [
+            {
+              $and: [
+                { $isNumber: '$costAmount' },
+                { $eq: ['$paidAmount', '$costAmount'] },
+              ],
+            },
+            {
+              $round: [
+                { $subtract: ['$paidAmount', amountExpression] },
+                2,
+              ],
+            },
+            0,
+          ],
+        },
+      }
+      : { $sum: 0 };
+    const totalCostAmountExpression = type === 'sale'
+      ? { $sum: '$costAmount' }
+      : { $sum: 0 };
+    const [summary] = await Model.aggregate([
+      { $match: match },
+      {
+        $group: {
+          _id: null,
+          totalRecords: { $sum: 1 },
+          totalAmount: { $sum: amountExpression },
+          totalCostAmount: totalCostAmountExpression,
+          paidAmount: { $sum: '$paidAmount' },
+          totalDues: {
+            $sum: {
+              $round: [
+                {
+                  $cond: [
+                    { $gt: [{ $subtract: [duesAmountExpression, '$paidAmount'] }, 0] },
+                    { $subtract: [duesAmountExpression, '$paidAmount'] },
+                    0,
+                  ],
+                },
+                2,
+              ],
+            },
+          },
+          dueRecords: {
+            $sum: {
+              $cond: [{ $lt: ['$paidAmount', duesAmountExpression] }, 1, 0],
+            },
+          },
+          totalProfit: totalProfitExpression,
+        },
+      },
+      { $project: { _id: 0 } },
+    ]);
+
+    return summary ?? {
+      totalRecords: 0,
+      totalAmount: 0,
+      totalCostAmount: 0,
+      paidAmount: 0,
+      totalDues: 0,
+      dueRecords: 0,
+      totalProfit: 0,
+    };
+  });
 }
 
 export async function createCommerceRecord(type, ownerEmail, payload) {
@@ -336,6 +344,7 @@ export async function createCommerceRecord(type, ownerEmail, payload) {
     handleModelError(error);
   }
 
+  appCache.invalidatePrefix(`commerce:${type}:${ownerEmail}:`);
   return toRecordResponse(record.toObject(), type);
 }
 
@@ -396,5 +405,6 @@ export async function updateCommerceRecord(type, ownerEmail, recordId, payload) 
     throw new AppError(404, 'Record not found.');
   }
 
+  appCache.invalidatePrefix(`commerce:${type}:${ownerEmail}:`);
   return toRecordResponse(updatedRecord, type);
 }

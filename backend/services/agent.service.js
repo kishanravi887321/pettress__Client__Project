@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { Agent } from '../models/agent.model.js';
 import { AppError } from '../utils/AppError.js';
+import { appCache } from '../utils/memoryCache.js';
 
 const createFields = ['name', 'phone'];
 const updateFields = ['name', 'phone', 'records'];
@@ -52,7 +53,7 @@ function calculateJourneyFinancials(record) {
       (amount) => typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0,
     )
   ) {
-    throw new AppError(400, 'Journey financial inputs must be valid non-negative numbers.');
+    throw new AppError(400, 'Booking financial inputs must be valid non-negative numbers.');
   }
 
   if (record.farePrice > record.totalAmount) {
@@ -204,17 +205,21 @@ function handleModelError(error) {
 }
 
 export async function listAgents(ownerEmail) {
-  const agents = await Agent.find({ ownerEmail })
-    .sort({ _id: 1 })
-    .select('name phone records')
-    .lean();
+  return appCache.getOrSet(`agents:${ownerEmail}:list`, async () => {
+    const agents = await Agent.find({ ownerEmail })
+      .sort({ _id: 1 })
+      .select('name phone records')
+      .lean();
 
-  return agents.map(toAgentResponse);
+    return agents.map(toAgentResponse);
+  });
 }
 
 export async function listAgentSummaries(ownerEmail) {
-  const summaries = await Agent.aggregate(agentSummaryPipeline({ ownerEmail }));
-  return summaries.map(toAgentSummary);
+  return appCache.getOrSet(`agents:${ownerEmail}:summaries`, async () => {
+    const summaries = await Agent.aggregate(agentSummaryPipeline({ ownerEmail }));
+    return summaries.map(toAgentSummary);
+  });
 }
 
 export async function getAgentSummary(ownerEmail, agentId) {
@@ -222,14 +227,16 @@ export async function getAgentSummary(ownerEmail, agentId) {
     throw new AppError(400, 'Agent ID is invalid.');
   }
 
-  const [summary] = await Agent.aggregate(agentSummaryPipeline({
-    _id: new mongoose.Types.ObjectId(agentId),
-    ownerEmail,
-  }));
-  if (!summary) {
-    throw new AppError(404, 'Agent not found.');
-  }
-  return toAgentSummary(summary);
+  return appCache.getOrSet(`agents:${ownerEmail}:summary:${agentId}`, async () => {
+    const [summary] = await Agent.aggregate(agentSummaryPipeline({
+      _id: new mongoose.Types.ObjectId(agentId),
+      ownerEmail,
+    }));
+    if (!summary) {
+      throw new AppError(404, 'Agent not found.');
+    }
+    return toAgentSummary(summary);
+  });
 }
 
 export async function listAgentRecords(ownerEmail, agentId, { page, quota }) {
@@ -238,52 +245,57 @@ export async function listAgentRecords(ownerEmail, agentId, { page, quota }) {
   }
   const currentPage = parsePage(page);
   if (quota !== undefined && !journeyQuotas.includes(quota)) {
-    throw new AppError(400, 'Journey quota is invalid.');
+    throw new AppError(400, 'Booking type is invalid.');
   }
 
-  const match = {
-    _id: new mongoose.Types.ObjectId(agentId),
-    ownerEmail,
-  };
-  const recordFilter = quota ? [{ $match: { 'records.quota': quota } }] : [];
-  const [result] = await Agent.aggregate([
-    { $match: match },
-    {
-      $facet: {
-        records: [
-          { $unwind: '$records' },
-          ...recordFilter,
-          {
-            $sort: {
-              'records.bookingDate': -1,
-              'records.journeyDate': -1,
-              'records.id': 1,
-            },
+  return appCache.getOrSet(
+    `agents:${ownerEmail}:records:${agentId}:${currentPage}:${quota ?? 'all'}`,
+    async () => {
+      const match = {
+        _id: new mongoose.Types.ObjectId(agentId),
+        ownerEmail,
+      };
+      const recordFilter = quota ? [{ $match: { 'records.quota': quota } }] : [];
+      const [result] = await Agent.aggregate([
+        { $match: match },
+        {
+          $facet: {
+            records: [
+              { $unwind: '$records' },
+              ...recordFilter,
+              {
+                $sort: {
+                  'records.bookingDate': -1,
+                  'records.journeyDate': -1,
+                  'records.id': 1,
+                },
+              },
+              { $skip: (currentPage - 1) * journeyRecordsPageSize },
+              { $limit: journeyRecordsPageSize },
+              { $replaceRoot: { newRoot: '$records' } },
+            ],
+            count: [
+              { $unwind: '$records' },
+              ...recordFilter,
+              { $count: 'totalRecords' },
+            ],
           },
-          { $skip: (currentPage - 1) * journeyRecordsPageSize },
-          { $limit: journeyRecordsPageSize },
-          { $replaceRoot: { newRoot: '$records' } },
-        ],
-        count: [
-          { $unwind: '$records' },
-          ...recordFilter,
-          { $count: 'totalRecords' },
-        ],
-      },
-    },
-  ]);
-  if (!result) {
-    throw new AppError(404, 'Agent not found.');
-  }
+        },
+      ]);
+      if (!result) {
+        throw new AppError(404, 'Agent not found.');
+      }
 
-  const totalRecords = result.count[0]?.totalRecords ?? 0;
-  return {
-    records: result.records.map(toJourneyRecordResponse),
-    page: currentPage,
-    pageSize: journeyRecordsPageSize,
-    totalRecords,
-    totalPages: Math.ceil(totalRecords / journeyRecordsPageSize),
-  };
+      const totalRecords = result.count[0]?.totalRecords ?? 0;
+      return {
+        records: result.records.map(toJourneyRecordResponse),
+        page: currentPage,
+        pageSize: journeyRecordsPageSize,
+        totalRecords,
+        totalPages: Math.ceil(totalRecords / journeyRecordsPageSize),
+      };
+    },
+  );
 }
 
 export async function createAgent(ownerEmail, payload) {
@@ -301,6 +313,7 @@ export async function createAgent(ownerEmail, payload) {
     handleModelError(error);
   }
 
+  appCache.invalidatePrefix(`agents:${ownerEmail}:`);
   return toAgentResponse(agent);
 }
 
@@ -310,7 +323,7 @@ async function validateJourneyRecord(ownerEmail, agent, payload) {
     || payload === null
     || Array.isArray(payload)
   ) {
-    throw new AppError(400, 'Journey record must be an object.');
+    throw new AppError(400, 'Booking record must be an object.');
   }
 
   let candidate;
@@ -347,6 +360,7 @@ export async function createAgentRecord(ownerEmail, agentId, payload) {
   } catch (error) {
     handleModelError(error);
   }
+  appCache.invalidatePrefix(`agents:${ownerEmail}:`);
   return toJourneyRecordResponse(agent.records[agent.records.length - 1]);
 }
 
@@ -361,7 +375,7 @@ export async function updateAgentRecord(ownerEmail, agentId, recordId, payload) 
 
   const recordIndex = agent.records.findIndex((record) => record.id === recordId);
   if (recordIndex === -1) {
-    throw new AppError(404, 'Journey record not found.');
+    throw new AppError(404, 'Booking record not found.');
   }
   const record = await validateJourneyRecord(ownerEmail, agent, payload);
   agent.records[recordIndex].set(record.toObject());
@@ -370,6 +384,7 @@ export async function updateAgentRecord(ownerEmail, agentId, recordId, payload) 
   } catch (error) {
     handleModelError(error);
   }
+  appCache.invalidatePrefix(`agents:${ownerEmail}:`);
   return toJourneyRecordResponse(agent.records[recordIndex]);
 }
 
@@ -412,6 +427,7 @@ export async function updateAgent(ownerEmail, agentId, payload) {
     throw new AppError(404, 'Agent not found.');
   }
 
+  appCache.invalidatePrefix(`agents:${ownerEmail}:`);
   return toAgentResponse(updatedAgent);
 }
 
@@ -424,4 +440,5 @@ export async function deleteAgent(ownerEmail, agentId) {
   if (result.deletedCount === 0) {
     throw new AppError(404, 'Agent not found.');
   }
+  appCache.invalidatePrefix(`agents:${ownerEmail}:`);
 }

@@ -6,6 +6,7 @@ import {
   getAgentSummaries,
   postAgentRecord,
   postAgent,
+  removeAgentRecord,
   putAgentRecord,
   putAgent,
   removeAgent,
@@ -20,6 +21,7 @@ router.get('/', getAgents);
 router.get('/:agentId/summary', getAgent);
 router.get('/:agentId/records', getAgentRecords);
 router.post('/:agentId/records', postAgentRecord);
+router.delete('/:agentId/records/:recordId', removeAgentRecord);
 router.put('/:agentId/records/:recordId', putAgentRecord);
 router.post('/', postAgent);
 router.put('/:agentId', putAgent);

@@ -388,6 +388,29 @@ export async function updateAgentRecord(ownerEmail, agentId, recordId, payload) 
   return toJourneyRecordResponse(agent.records[recordIndex]);
 }
 
+export async function deleteAgentRecord(ownerEmail, agentId, recordId) {
+  if (!mongoose.isValidObjectId(agentId)) {
+    throw new AppError(400, 'Agent ID is invalid.');
+  }
+  if (typeof recordId !== 'string' || recordId.trim().length === 0) {
+    throw new AppError(400, 'Booking record ID is invalid.');
+  }
+
+  const updatedAgent = await Agent.findOneAndUpdate(
+    { _id: agentId, ownerEmail, 'records.id': recordId },
+    { $pull: { records: { id: recordId } } },
+    { returnDocument: 'after' },
+  )
+    .select('_id')
+    .lean();
+
+  if (!updatedAgent) {
+    throw new AppError(404, 'Booking record not found.');
+  }
+
+  appCache.invalidatePrefix(`agents:${ownerEmail}:`);
+}
+
 export async function updateAgent(ownerEmail, agentId, payload) {
   if (!mongoose.isValidObjectId(agentId)) {
     throw new AppError(400, 'Agent ID is invalid.');

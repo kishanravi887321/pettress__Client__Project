@@ -253,6 +253,21 @@ export function updateAgentRecord(
   )
 }
 
+export async function deleteAgentRecord(
+  agentId: string,
+  recordId: string,
+): Promise<void> {
+  const response = await authenticatedApiFetch(
+    `/agents/${encodeURIComponent(agentId)}/records/${encodeURIComponent(recordId)}`,
+    { method: 'DELETE' },
+  )
+
+  if (!response.ok) {
+    const payload = await readPayload(response)
+    throw new Error(getErrorMessage(payload))
+  }
+}
+
 export async function updateAgent(agent: Agent): Promise<Agent> {
   const response = await authenticatedApiFetch(
     `/agents/${encodeURIComponent(agent.id)}`,

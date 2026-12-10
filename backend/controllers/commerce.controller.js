@@ -1,5 +1,6 @@
 import {
   createCommerceRecord,
+  deleteCommerceRecord,
   getCommerceSummary,
   listCommerceRecords,
   updateCommerceRecord,
@@ -30,6 +31,11 @@ export async function putSale(req, res) {
   res.status(200).json({ data: { sale } });
 }
 
+export async function removeSale(req, res) {
+  await deleteCommerceRecord('sale', req.auth.email, req.params.recordId);
+  res.status(204).end();
+}
+
 export async function getExpensesSummary(req, res) {
   const summary = await getCommerceSummary('expense', req.auth.email, req.query);
   res.status(200).json({ data: { summary } });
@@ -53,4 +59,9 @@ export async function putExpense(req, res) {
     req.body,
   );
   res.status(200).json({ data: { expense } });
+}
+
+export async function removeExpense(req, res) {
+  await deleteCommerceRecord('expense', req.auth.email, req.params.recordId);
+  res.status(204).end();
 }

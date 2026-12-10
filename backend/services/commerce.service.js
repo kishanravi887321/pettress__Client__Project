@@ -408,3 +408,17 @@ export async function updateCommerceRecord(type, ownerEmail, recordId, payload) 
   appCache.invalidatePrefix(`commerce:${type}:${ownerEmail}:`);
   return toRecordResponse(updatedRecord, type);
 }
+
+export async function deleteCommerceRecord(type, ownerEmail, recordId) {
+  if (!mongoose.isValidObjectId(recordId)) {
+    throw new AppError(400, 'Record ID is invalid.');
+  }
+
+  const Model = getModel(type);
+  const result = await Model.deleteOne({ _id: recordId, ownerEmail });
+  if (result.deletedCount === 0) {
+    throw new AppError(404, 'Record not found.');
+  }
+
+  appCache.invalidatePrefix(`commerce:${type}:${ownerEmail}:`);
+}

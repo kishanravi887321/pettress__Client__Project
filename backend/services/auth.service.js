@@ -69,6 +69,10 @@ export async function LoginUpdateByGoogle(credential) {
   }
 
   const email = payload.email.trim().toLowerCase();
+  
+  if(email!== 'kishanravi887321@gmail.com' ||  email!=='kumarjoshi505@gmail.com')
+    throw new AppError(401, 'You are not authorized to access this resource.');
+
   const update = {
     $setOnInsert: { email },
   };
